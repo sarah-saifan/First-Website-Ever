@@ -97,6 +97,12 @@ const BASE_ENTRIES: { zh: string; pinyin: string; en: string; priority?: number 
   { zh: '十', pinyin: 'shí', en: '10', priority: 9 },
   { zh: '8号', pinyin: 'bā hào', en: 'the 8th', priority: 10 },
   { zh: '八号', pinyin: 'bā hào', en: 'the 8th', priority: 10 },
+  { zh: '星期一', pinyin: 'xīngqīyī', en: 'Monday', priority: 9 },
+  { zh: '星期二', pinyin: 'xīngqī’èr', en: 'Tuesday', priority: 9 },
+  { zh: '星期三', pinyin: 'xīngqīsān', en: 'Wednesday', priority: 9 },
+  { zh: '星期四', pinyin: 'xīngqīsì', en: 'Thursday', priority: 9 },
+  { zh: '星期五', pinyin: 'xīngqīwǔ', en: 'Friday', priority: 9 },
+  { zh: '星期六', pinyin: 'xīngqīliù', en: 'Saturday', priority: 9 },
   { zh: '星期日', pinyin: 'xīngqīrì', en: 'Sunday', priority: 10 },
   { zh: '星期天', pinyin: 'xīngqītiān', en: 'Sunday', priority: 10 },
   { zh: '星期几', pinyin: 'xīngqī jǐ', en: 'which day of week', priority: 10 },
@@ -126,6 +132,7 @@ const BASE_ENTRIES: { zh: string; pinyin: string; en: string; priority?: number 
   { zh: '手机', pinyin: 'shǒujī', en: 'mobile phone', priority: 10 },
   { zh: '手机号', pinyin: 'shǒujī hào', en: 'mobile phone number', priority: 10 },
   { zh: '面条儿', pinyin: 'miàntiáor', en: 'noodles', priority: 10 },
+  { zh: '面条', pinyin: 'miàntiáo', en: 'noodles', priority: 9 },
   { zh: '饺子', pinyin: 'jiǎozi', en: 'dumplings', priority: 10 },
   { zh: '一些', pinyin: 'yìxiē', en: 'some / a few', priority: 10 },
   { zh: '菜', pinyin: 'cài', en: 'dishes / vegetables', priority: 10 },
@@ -139,15 +146,41 @@ const BASE_ENTRIES: { zh: string; pinyin: string; en: string; priority?: number 
   { zh: '那边', pinyin: 'nàbiān', en: 'over there', priority: 10 },
   { zh: '出租车', pinyin: 'chūzūchē', en: 'taxi', priority: 10 },
   { zh: '东西', pinyin: 'dōngxi', en: 'things / items', priority: 10 },
+  { zh: '哪里', pinyin: 'nǎli', en: 'where', priority: 9 },
   { zh: '月', pinyin: 'yuè', en: 'month', priority: 9 },
   { zh: '号', pinyin: 'hào', en: 'date (spoken) / number', priority: 9 },
   { zh: '日', pinyin: 'rì', en: 'day / date (written)', priority: 9 },
   { zh: '星期', pinyin: 'xīngqī', en: 'week', priority: 9 },
   { zh: '年', pinyin: 'nián', en: 'year', priority: 9 },
+  { zh: '岁', pinyin: 'suì', en: 'years old', priority: 9 },
   { zh: '电话', pinyin: 'diànhuà', en: 'telephone', priority: 9 },
 ];
 
+export interface ImeToken {
+  zh: string;
+  pinyin: string;
+}
+
+const DIGIT_PINYIN_COUNT: Record<string, string> = {
+  '0': 'líng',
+  '1': 'yī',
+  '2': 'èr',
+  '3': 'sān',
+  '4': 'sì',
+  '5': 'wǔ',
+  '6': 'liù',
+  '7': 'qī',
+  '8': 'bā',
+  '9': 'jiǔ',
+};
+
+const DIGIT_PINYIN_PHONE: Record<string, string> = {
+  ...DIGIT_PINYIN_COUNT,
+  '1': 'yāo',
+};
+
 let cachedLexicon: ImeCandidate[] | null = null;
+let cachedZhLookup: { zh: string; pinyin: string }[] | null = null;
 
 export function getCurriculumImeLexicon(): ImeCandidate[] {
   if (cachedLexicon) return cachedLexicon;
@@ -203,6 +236,109 @@ export function getCurriculumImeLexicon(): ImeCandidate[] {
   return cachedLexicon;
 }
 
+function getZhLookupEntries(): { zh: string; pinyin: string }[] {
+  if (cachedZhLookup) return cachedZhLookup;
+  const seen = new Map<string, string>();
+  for (const item of getCurriculumImeLexicon()) {
+    if (!seen.has(item.zh)) {
+      seen.set(item.zh, item.pinyin);
+    }
+  }
+  // Sort longest first for accurate multi-character readings
+  cachedZhLookup = Array.from(seen.entries())
+    .map(([zh, pinyin]) => ({ zh, pinyin }))
+    .sort((a, b) => b.zh.length - a.zh.length);
+  return cachedZhLookup;
+}
+
+/**
+ * Returns tone-marked Pinyin for raw digits. Uses Lesson 6's `yāo` reading for `1`
+ * when formatting phone numbers (4+ consecutive digits), and standard counting otherwise.
+ */
+export function getDigitsPinyin(rawDigits: string, isPhoneContext = false): string {
+  const clean = rawDigits.trim();
+  const usePhone = isPhoneContext || clean.replace(/^\+/, '').length >= 4;
+  const out: string[] = [];
+  for (const ch of clean) {
+    if (ch === '+') {
+      out.push('+');
+    } else if (DIGIT_PINYIN_COUNT[ch]) {
+      out.push(usePhone ? DIGIT_PINYIN_PHONE[ch] : DIGIT_PINYIN_COUNT[ch]);
+    } else if (!/\s/.test(ch)) {
+      out.push(ch);
+    }
+  }
+  return out.join(' ');
+}
+
+/**
+ * Resolves exact curriculum-grounded Pinyin for composed Chinese text or IME tokens.
+ * Never guesses unknown characters — uses verified dictionary segments and digit readings.
+ */
+export function resolvePinyinForText(text: string, isPhoneContext = false): string {
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+  const entries = getZhLookupEntries();
+  const parts: string[] = [];
+  let i = 0;
+
+  while (i < trimmed.length) {
+    const ch = trimmed[i];
+
+    // Skip whitespace
+    if (/\s/.test(ch)) {
+      i += 1;
+      continue;
+    }
+
+    // Handle Chinese & ASCII punctuation cleanly
+    if (/[。？！，、,.?!]/.test(ch)) {
+      const punctMap: Record<string, string> = {
+        '。': '.',
+        '？': '?',
+        '！': '!',
+        '，': ',',
+        '、': ',',
+      };
+      const p = punctMap[ch] ?? ch;
+      if (parts.length > 0) {
+        parts[parts.length - 1] += p;
+      }
+      i += 1;
+      continue;
+    }
+
+    // Handle numeric/phone sequences
+    if (/[0-9+]/.test(ch)) {
+      let j = i;
+      while (j < trimmed.length && /[0-9+]/.test(trimmed[j])) j += 1;
+      const run = trimmed.slice(i, j);
+      const runPinyin = getDigitsPinyin(run, isPhoneContext || run.replace(/^\+/, '').length >= 4);
+      if (runPinyin) parts.push(runPinyin);
+      i = j;
+      continue;
+    }
+
+    // Longest-match curriculum word lookup
+    let matched = false;
+    for (const entry of entries) {
+      if (trimmed.startsWith(entry.zh, i)) {
+        parts.push(entry.pinyin);
+        i += entry.zh.length;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) {
+      // Preserve single character visibly so no character disappears silently
+      parts.push(ch);
+      i += 1;
+    }
+  }
+
+  return parts.join(' ').trim();
+}
+
 export function lookupImeCandidates(query: string, limit = 10): ImeCandidate[] {
   const norm = normalizePinyinInput(query);
   if (!norm) return [];
@@ -219,7 +355,6 @@ export function lookupImeCandidates(query: string, limit = 10): ImeCandidate[] {
     }
   }
 
-  // Also add numeric shortcuts for phone-number typing (e.g. "b" / "8")
   const combined = [...exact, ...prefix];
   const seenZh = new Set<string>();
   const unique: ImeCandidate[] = [];
@@ -287,37 +422,100 @@ export function buildAcceptableChatVariants(canonicalZh: string): string[] {
   return Array.from(variants);
 }
 
+export interface ChatReplyBranchRule {
+  id: string;
+  label: string;
+  /** Exact normalized Hanzi strings accepted for this branch */
+  exact?: string[];
+  /** Simple keyword predicate checked against normalized Hanzi */
+  match?: (normUser: string) => boolean;
+  /** Verified Pinyin for display when matched cleanly (optional override) */
+  replyPinyinOverride?: string;
+  /** Friendly praise shown briefly on acceptance */
+  praiseEn?: string;
+  /** Optional contextual partner reaction using strictly Lesson 5/6 vocabulary */
+  partnerReaction?: {
+    zh: string;
+    pinyin: string;
+    en: string;
+  };
+}
+
+export interface ChatValidationOptions {
+  branches?: ChatReplyBranchRule[];
+  closeKeywords?: { words: string[]; feedback: string }[];
+  missingHint?: string;
+  isPhoneContext?: boolean;
+}
+
 export function validateChatReply(
   submitted: string,
-  acceptableNormalized: string[]
+  acceptableNormalized: string[],
+  options?: ChatValidationOptions
 ): {
   status: 'empty' | 'raw-pinyin' | 'correct' | 'close' | 'incorrect';
   feedback: string;
+  branchId?: string;
+  praiseEn?: string;
+  partnerReaction?: { zh: string; pinyin: string; en: string };
 } {
   const trimmed = submitted.trim();
   if (!trimmed) {
     return {
       status: 'empty',
-      feedback: 'Compose a Chinese reply using the Pinyin→Hanzi bar or helper chips.',
+      feedback: 'Type Pinyin below and pick a Hanzi word to build your reply.',
     };
   }
   if (hasUnconvertedLatinLetters(trimmed)) {
     return {
       status: 'raw-pinyin',
       feedback:
-        'Unconverted Pinyin detected. Tap a Hanzi candidate in the bar above to convert Pinyin into Chinese characters before sending.',
+        'Pick a Hanzi suggestion above to turn your Pinyin into Chinese characters before sending.',
     };
   }
 
   const normUser = normalizeHanziForMatch(trimmed);
+
+  // 1) Check branching semantic rules first (lets alternative valid replies trigger bespoke reactions)
+  if (options?.branches) {
+    for (const branch of options.branches) {
+      const exactHit = branch.exact?.some((ex) => normalizeHanziForMatch(ex) === normUser);
+      const predHit = branch.match ? branch.match(normUser) : false;
+      if (exactHit || predHit) {
+        return {
+          status: 'correct',
+          branchId: branch.id,
+          feedback: branch.praiseEn ?? 'Nice reply!',
+          praiseEn: branch.praiseEn,
+          partnerReaction: branch.partnerReaction,
+        };
+      }
+    }
+  }
+
+  // 2) Check canonical textbook variants
   if (acceptableNormalized.includes(normUser)) {
     return {
       status: 'correct',
-      feedback: 'Natural textbook reply sent!',
+      branchId: 'canonical',
+      feedback: 'Natural Chinese reply!',
+      praiseEn: 'Natural Chinese reply!',
     };
   }
 
-  // Check substantial overlap for helpful "close" coaching (never passes as correct!)
+  // 3) Specific curriculum-grounded partial / close feedback
+  if (options?.closeKeywords) {
+    for (const ck of options.closeKeywords) {
+      if (ck.words.some((w) => normUser.includes(normalizeHanziForMatch(w)))) {
+        return {
+          status: 'close',
+          feedback: ck.feedback,
+        };
+      }
+    }
+  }
+
+  // 4) Overlap fallback for helpful "close" coaching (never passes as correct!)
   for (const target of acceptableNormalized) {
     if (target.length >= 2) {
       let overlap = 0;
@@ -326,11 +524,12 @@ export function validateChatReply(
         if (targetSet.has(ch)) overlap += 1;
       }
       const ratio = overlap / Math.max(target.length, normUser.length);
-      if (ratio >= 0.55) {
+      if (ratio >= 0.5) {
         return {
           status: 'close',
           feedback:
-            'Very close! Check the exact wording or character order against the lesson pattern and try sending again.',
+            options?.missingHint ??
+            'Almost there! Check one or two characters or the word order and try again.',
         };
       }
     }
@@ -339,6 +538,7 @@ export function validateChatReply(
   return {
     status: 'incorrect',
     feedback:
-      'That reply does not match the conversation turn yet. Check the intent cue or reveal a hint below.',
+      options?.missingHint ??
+      'Hmm, that doesn’t quite answer the message yet. Check the goal or tap Hint for a clue!',
   };
 }

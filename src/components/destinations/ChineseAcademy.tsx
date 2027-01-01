@@ -37,6 +37,8 @@ interface ChineseAcademyProps {
   onClearAllMistakes: () => void;
   onOpenSettings: () => void;
   onScoreSaved: () => void;
+  masteredVocab?: string[];
+  onToggleMastered?: (vocabId: string) => void;
 }
 
 const VOCAB_STORAGE_KEY = 'zhongguo_zhilv_mastered_vocab_v1';
@@ -58,13 +60,16 @@ export const ChineseAcademy: React.FC<ChineseAcademyProps> = ({
   onClearAllMistakes,
   onOpenSettings,
   onScoreSaved,
+  masteredVocab: controlledMasteredVocab,
+  onToggleMastered: controlledOnToggleMastered,
 }) => {
   const [activeTab, setActiveTab] = useState<AcademyTab>(initialTab);
   const [activeLessonId, setActiveLessonId] = useState<LessonId | null>(null);
   const [activeLessonZone, setActiveLessonZone] = useState<LessonZoneId>('intro');
   const [scores, setScores] = useState<GameScoresMap>(() => loadGameScores());
 
-  const [masteredVocab, setMasteredVocab] = useState<string[]>(() => {
+  const [localMasteredVocab, setLocalMasteredVocab] = useState<string[]>(() => {
+    if (controlledMasteredVocab) return controlledMasteredVocab;
     if (typeof window === 'undefined') return [];
     try {
       const raw = window.localStorage.getItem(VOCAB_STORAGE_KEY);
@@ -73,6 +78,8 @@ export const ChineseAcademy: React.FC<ChineseAcademyProps> = ({
       return [];
     }
   });
+
+  const masteredVocab = controlledMasteredVocab ?? localMasteredVocab;
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -103,15 +110,20 @@ export const ChineseAcademy: React.FC<ChineseAcademyProps> = ({
   }, [navigationNonce, initialTab]);
 
   useEffect(() => {
+    if (controlledMasteredVocab) return;
     try {
-      window.localStorage.setItem(VOCAB_STORAGE_KEY, JSON.stringify(masteredVocab));
+      window.localStorage.setItem(VOCAB_STORAGE_KEY, JSON.stringify(localMasteredVocab));
     } catch {
       // Ignore storage errors
     }
-  }, [masteredVocab]);
+  }, [controlledMasteredVocab, localMasteredVocab]);
 
   const handleToggleMastered = (vocabId: string) => {
-    setMasteredVocab((prev) => {
+    if (controlledOnToggleMastered) {
+      controlledOnToggleMastered(vocabId);
+      return;
+    }
+    setLocalMasteredVocab((prev) => {
       const next = prev.includes(vocabId)
         ? prev.filter((id) => id !== vocabId)
         : [...prev, vocabId];

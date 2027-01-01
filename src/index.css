@@ -501,6 +501,15 @@
   }
 }
 
+@keyframes slide-in-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -512,6 +521,10 @@
 
 .animate-slide-left {
   animation: slide-in-right 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slide-up {
+  animation: slide-in-up 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .animate-fade-in {
@@ -561,6 +574,7 @@
   .animate-glow-breathe,
   .animate-stage-in,
   .animate-slide-left,
+  .animate-slide-up,
   .animate-fade-in {
     animation: none !important;
   }

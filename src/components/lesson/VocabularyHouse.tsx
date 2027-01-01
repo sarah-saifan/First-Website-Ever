@@ -204,10 +204,7 @@ export const VocabularyHouse: React.FC<VocabularyHouseProps> = ({
       <div className="flex justify-end pt-2">
         <button
           type="button"
-          onClick={() => {
-            onZoneComplete?.();
-            onGoDialogue();
-          }}
+          onClick={onGoDialogue}
           className={`inline-flex items-center gap-3 border border-[#E5C17B]/75 px-6 py-3.5 text-xs font-semibold tracking-[0.14em] text-[#F1E5CC] transition-colors ${
             isLesson6
               ? 'bg-[#8F2028] hover:bg-[#A92831]'

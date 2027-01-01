@@ -1,5 +1,7 @@
+import { GameScoresMap, LANTERN_SQUARE_SCORE_KEYS } from './games';
 import {
   SavedActivitySession,
+  SignatureActivityId,
   TrainingActivityId,
   TrainingBestResult,
   TrainingDifficulty,
@@ -8,6 +10,118 @@ import {
 } from './trainingWorldTypes';
 
 export const TRAINING_WORLD_STORAGE_KEY = 'zhongguo_zhilv_training_world_v1';
+
+export type TrainingJourneyLocationId = SignatureActivityId | 'atelier';
+export type TrainingActivityStatus = 'not-started' | 'in-progress' | 'completed';
+
+export interface TrainingJourneyLocation {
+  id: TrainingJourneyLocationId;
+  zh: string;
+  pinyin: string;
+  en: string;
+  shortLabel: string;
+  zoneLabel: string;
+  accentBg: string;
+  accentText: string;
+  /** Percentage coordinates on the illustrated Training World treasure-map canvas (desktop) */
+  mapX: number;
+  mapY: number;
+}
+
+export interface TrainingActivityProgress {
+  status: TrainingActivityStatus;
+  bestStars: number;
+  hasActiveSession: boolean;
+  meta: string;
+  trackingLimited: boolean;
+}
+
+export const TRAINING_JOURNEY_LOCATIONS: TrainingJourneyLocation[] = [
+  {
+    id: 'balloon',
+    zh: '气球挑战',
+    pinyin: 'Qìqiú tiǎozhàn',
+    en: 'Balloon Challenge',
+    shortLabel: 'Balloon',
+    zoneLabel: 'Sky Terrace',
+    accentBg: 'bg-[#A9382C]',
+    accentText: 'text-[#8F2028]',
+    mapX: 18,
+    mapY: 22,
+  },
+  {
+    id: 'time-traveler',
+    zh: '时光旅人',
+    pinyin: 'Shíguāng lǚrén',
+    en: 'Time Traveler',
+    shortLabel: 'Time',
+    zoneLabel: 'Observatory',
+    accentBg: 'bg-[#2E4A62]',
+    accentText: 'text-[#2E4A62]',
+    mapX: 50,
+    mapY: 18,
+  },
+  {
+    id: 'mystery-box',
+    zh: '锦囊百宝',
+    pinyin: 'Jǐnnáng bǎibǎo',
+    en: 'Mystery Box',
+    shortLabel: 'Mystery',
+    zoneLabel: 'Treasure Hall',
+    accentBg: 'bg-[#8F5B1F]',
+    accentText: 'text-[#8F5B1F]',
+    mapX: 82,
+    mapY: 24,
+  },
+  {
+    id: 'puzzle-master',
+    zh: '拼词大师',
+    pinyin: 'Pīncí dàshī',
+    en: 'Puzzle Master',
+    shortLabel: 'Puzzle',
+    zoneLabel: 'Wood Workshop',
+    accentBg: 'bg-[#6F4327]',
+    accentText: 'text-[#6F4327]',
+    mapX: 20,
+    mapY: 56,
+  },
+  {
+    id: 'acting-studio',
+    zh: '对白剧场',
+    pinyin: 'Duìbái jùchǎng',
+    en: 'Dialogue Acting Studio',
+    shortLabel: 'Acting',
+    zoneLabel: 'Theatre Stage',
+    accentBg: 'bg-[#8F2028]',
+    accentText: 'text-[#8F2028]',
+    mapX: 80,
+    mapY: 58,
+  },
+  {
+    id: 'phone-chat',
+    zh: '手机对话',
+    pinyin: 'Shǒujī duìhuà',
+    en: 'Phone Chat Simulation',
+    shortLabel: 'Chat',
+    zoneLabel: 'Message Bridge',
+    accentBg: 'bg-[#3B5249]',
+    accentText: 'text-[#3B5249]',
+    mapX: 35,
+    mapY: 82,
+  },
+  {
+    id: 'atelier',
+    zh: '辅修工坊',
+    pinyin: 'Fǔxiū gōngfáng',
+    en: 'Supporting Practice Atelier',
+    shortLabel: 'Atelier',
+    zoneLabel: 'Learning Workshop',
+    accentBg: 'bg-[#4E5E42]',
+    accentText: 'text-[#3B5249]',
+    mapX: 67,
+    mapY: 82,
+  },
+];
 
 const VALID_SCOPES: TrainingScope[] = ['lesson-5', 'lesson-6', 'mixed'];
 const VALID_DIFFICULTIES: TrainingDifficulty[] = ['easy', 'standard', 'challenge'];
@@ -148,4 +262,138 @@ export function getActivityBestStars(
     }
   }
   return maxStars;
+}
+
+function hasGenuineInProgressSession(
+  activityId: SignatureActivityId,
+  session?: SavedActivitySession
+): boolean {
+  if (!session || !session.payload || typeof session.payload !== 'object') return false;
+  const p = session.payload as Record<string, unknown>;
+  switch (activityId) {
+    case 'balloon':
+      return Boolean(p.started || (Array.isArray(p.poppedIds) && p.poppedIds.length > 0));
+    case 'time-traveler':
+      return Boolean(
+        p.started ||
+          (typeof p.idx === 'number' && p.idx > 0) ||
+          (Array.isArray(p.review) && p.review.length > 0)
+      );
+    case 'puzzle-master':
+      return Boolean(
+        p.started ||
+          (typeof p.idx === 'number' && p.idx > 0) ||
+          (Array.isArray(p.review) && p.review.length > 0)
+      );
+    case 'mystery-box':
+      return Boolean(p.started || (Array.isArray(p.openedIds) && p.openedIds.length > 0));
+    case 'acting-studio':
+      return Boolean(
+        p.stagePhase === 'cast' ||
+          p.stagePhase === 'stage' ||
+          (Array.isArray(p.practicedLineIds) && p.practicedLineIds.length > 0)
+      );
+    case 'phone-chat':
+      return Boolean(
+        p.phase === 'chat' || (Array.isArray(p.messages) && p.messages.length > 0)
+      );
+  }
+}
+
+export function getTrainingActivityProgress(
+  locationId: TrainingJourneyLocationId,
+  twState: TrainingWorldSaveState,
+  scores: GameScoresMap
+): TrainingActivityProgress {
+  if (locationId === 'atelier') {
+    const listeningDone =
+      (scores[LANTERN_SQUARE_SCORE_KEYS.lanternListening]?.maxScore ?? 0) > 0;
+    const vocabMatchDone =
+      (scores[LANTERN_SQUARE_SCORE_KEYS.marketMatch]?.maxScore ?? 0) > 0;
+    const vocabMemoryDone =
+      (scores[LANTERN_SQUARE_SCORE_KEYS.marketMemory]?.maxScore ?? 0) > 0;
+    const vocabDone = vocabMatchDone || vocabMemoryDone;
+    const trackedDone = (listeningDone ? 1 : 0) + (vocabDone ? 1 : 0);
+    const bestStars = Math.max(
+      scores[LANTERN_SQUARE_SCORE_KEYS.lanternListening]?.stars ?? 0,
+      scores[LANTERN_SQUARE_SCORE_KEYS.marketMatch]?.stars ?? 0,
+      scores[LANTERN_SQUARE_SCORE_KEYS.marketMemory]?.stars ?? 0
+    );
+
+    // Honest limitation: Reading, Completion, Grammar, and Hanzi benches do not yet
+    // persist completion state, so the Atelier is never falsely stamped "Completed".
+    return {
+      status: trackedDone > 0 ? 'in-progress' : 'not-started',
+      bestStars,
+      hasActiveSession: false,
+      meta:
+        trackedDone === 0
+          ? '0/2 tracked · 4 untracked'
+          : `${trackedDone}/2 tracked · 4 untracked`,
+      trackingLimited: true,
+    };
+  }
+
+  const hasSavedCompletion = Object.entries(twState.bestResults).some(
+    ([key, val]) => key.startsWith(`${locationId}:`) && Boolean(val && val.maxScore > 0)
+  );
+  const bestStars = getActivityBestStars(twState.bestResults, locationId);
+  const session = twState.sessions[locationId];
+  const hasActiveSession = hasGenuineInProgressSession(locationId, session);
+
+  if (hasSavedCompletion) {
+    return {
+      status: 'completed',
+      bestStars,
+      hasActiveSession,
+      meta: bestStars > 0 ? `⭐ ${bestStars}/3 best` : 'Completed',
+      trackingLimited: false,
+    };
+  }
+
+  if (hasActiveSession) {
+    return {
+      status: 'in-progress',
+      bestStars: 0,
+      hasActiveSession: true,
+      meta: session?.progressLabel || 'In progress',
+      trackingLimited: false,
+    };
+  }
+
+  return {
+    status: 'not-started',
+    bestStars: 0,
+    hasActiveSession: false,
+    meta: 'Ready to play',
+    trackingLimited: false,
+  };
+}
+
+export function getTrainingWorldSummary(
+  twState: TrainingWorldSaveState,
+  scores: GameScoresMap
+) {
+  const byId = {} as Record<TrainingJourneyLocationId, TrainingActivityProgress>;
+  let completedSignatureCount = 0;
+  let inProgressCount = 0;
+  let signatureStars = 0;
+
+  for (const loc of TRAINING_JOURNEY_LOCATIONS) {
+    const progress = getTrainingActivityProgress(loc.id, twState, scores);
+    byId[loc.id] = progress;
+    if (loc.id !== 'atelier') {
+      if (progress.status === 'completed') completedSignatureCount += 1;
+      signatureStars += progress.bestStars;
+    }
+    if (progress.status === 'in-progress') inProgressCount += 1;
+  }
+
+  return {
+    byId,
+    completedSignatureCount,
+    totalSignatureCount: 6,
+    inProgressCount,
+    signatureStars,
+  };
 }

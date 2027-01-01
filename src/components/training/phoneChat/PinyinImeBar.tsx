@@ -1,197 +1,360 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Keyboard, Send, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Delete, Keyboard, Send, X } from 'lucide-react';
 import {
   ImeCandidate,
+  ImeToken,
+  getDigitsPinyin,
   hasUnconvertedLatinLetters,
   lookupImeCandidates,
+  resolvePinyinForText,
 } from '../../../data/trainingPinyinIme';
+import { WordTrayChip } from '../../../data/phoneChatScenarios';
 import { ChineseText } from '../../ChineseText';
 
 interface PinyinImeBarProps {
-  composedZh: string;
-  onChangeComposed: (next: string) => void;
+  tokens: ImeToken[];
+  onChangeTokens: (next: ImeToken[]) => void;
   onSubmit: () => void;
   disabled?: boolean;
-  quickChips?: { zh: string; pinyin: string; en: string }[];
-  showQuickChips?: boolean;
+  isPhoneNumberTurn?: boolean;
+  wordTray?: WordTrayChip[];
+  showWordTray?: boolean;
   placeholder?: string;
 }
 
 export const PinyinImeBar: React.FC<PinyinImeBarProps> = ({
-  composedZh,
-  onChangeComposed,
+  tokens,
+  onChangeTokens,
   onSubmit,
   disabled = false,
-  quickChips = [],
-  showQuickChips = false,
-  placeholder = 'Type Pinyin (e.g. jintian, xiang, chi, baozi)…',
+  isPhoneNumberTurn = false,
+  wordTray = [],
+  showWordTray = false,
+  placeholder,
 }) => {
   const [pinyinBuffer, setPinyinBuffer] = useState('');
+  const [activeIdx, setActiveIdx] = useState(0);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   const candidates: ImeCandidate[] = useMemo(
     () => lookupImeCandidates(pinyinBuffer, 10),
     [pinyinBuffer]
   );
 
-  const pickCandidate = (cand: ImeCandidate) => {
-    onChangeComposed(composedZh + cand.zh);
-    setPinyinBuffer('');
-  };
+  useEffect(() => {
+    setActiveIdx(0);
+  }, [pinyinBuffer]);
 
   useEffect(() => {
     if (disabled) setPinyinBuffer('');
   }, [disabled]);
 
+  const composedZh = useMemo(() => tokens.map((t) => t.zh).join(''), [tokens]);
+
+  const pickCandidate = (cand: ImeCandidate) => {
+    onChangeTokens([...tokens, { zh: cand.zh, pinyin: cand.pinyin }]);
+    setPinyinBuffer('');
+    setActiveIdx(0);
+    inputRef.current?.focus();
+  };
+
+  const appendRawToken = (raw: string) => {
+    const clean = raw;
+    if (!clean) return;
+    if (/^[0-9+\s]+$/.test(clean)) {
+      const py = getDigitsPinyin(clean, isPhoneNumberTurn || clean.replace(/[\s+]/g, '').length >= 4);
+      onChangeTokens([...tokens, { zh: clean, pinyin: py || clean }]);
+    } else if (/^[。？！，、]$/.test(clean)) {
+      const punctPy: Record<string, string> = {
+        '。': '.',
+        '？': '?',
+        '！': '!',
+        '，': ',',
+        '、': ',',
+      };
+      onChangeTokens([...tokens, { zh: clean, pinyin: punctPy[clean] ?? '' }]);
+    } else {
+      onChangeTokens([
+        ...tokens,
+        { zh: clean, pinyin: resolvePinyinForText(clean, isPhoneNumberTurn) },
+      ]);
+    }
+  };
+
+  const handleRemoveLast = () => {
+    if (tokens.length === 0) return;
+    onChangeTokens(tokens.slice(0, -1));
+  };
+
+  const handleRemoveAt = (idx: number) => {
+    onChangeTokens(tokens.filter((_, i) => i !== idx));
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      if (pinyinBuffer.trim() && candidates.length > 0) {
-        pickCandidate(candidates[0]);
-      } else {
-        onSubmit();
-      }
-      return;
-    }
-    if (e.key === ' ' && pinyinBuffer.trim() && candidates.length > 0) {
-      e.preventDefault();
-      pickCandidate(candidates[0]);
-      return;
-    }
-    if (/^[1-5]$/.test(e.key) && pinyinBuffer.trim()) {
-      const idx = Number(e.key) - 1;
-      if (candidates[idx]) {
+    const hasBuffer = pinyinBuffer.trim().length > 0;
+
+    if (hasBuffer && candidates.length > 0) {
+      if (e.key === 'ArrowRight') {
         e.preventDefault();
-        pickCandidate(candidates[idx]);
+        setActiveIdx((prev) => (prev + 1) % candidates.length);
+        return;
+      }
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setActiveIdx((prev) => (prev - 1 + candidates.length) % candidates.length);
+        return;
+      }
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        pickCandidate(candidates[activeIdx] ?? candidates[0]);
+        return;
+      }
+      if (/^[1-5]$/.test(e.key)) {
+        const idx = Number(e.key) - 1;
+        if (candidates[idx]) {
+          e.preventDefault();
+          pickCandidate(candidates[idx]);
+          return;
+        }
+      }
+    }
+
+    if (e.key === 'Escape' && hasBuffer) {
+      e.preventDefault();
+      setPinyinBuffer('');
+      return;
+    }
+
+    if (e.key === 'Backspace' && !pinyinBuffer && tokens.length > 0) {
+      e.preventDefault();
+      handleRemoveLast();
+      return;
+    }
+
+    if (e.key === 'Enter' && !hasBuffer) {
+      e.preventDefault();
+      if (composedZh.trim()) {
+        onSubmit();
       }
     }
   };
 
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    // Direct digits/phone numbers/+ or pasted Hanzi bypass the Pinyin buffer when no letters are typed
+    if (!/[a-zA-Z]/.test(val) && val.length > 0) {
+      // Append smoothly so phone numbers like 433601493190 stay grouped cleanly
+      if (/^[0-9+]+$/.test(val) && tokens.length > 0 && /^[0-9+]+$/.test(tokens[tokens.length - 1].zh)) {
+        const combined = tokens[tokens.length - 1].zh + val;
+        const nextTokens = tokens.slice(0, -1);
+        nextTokens.push({
+          zh: combined,
+          pinyin: getDigitsPinyin(combined, isPhoneNumberTurn || combined.replace(/^\+/, '').length >= 4),
+        });
+        onChangeTokens(nextTokens);
+      } else {
+        appendRawToken(val);
+      }
+      setPinyinBuffer('');
+      return;
+    }
+    setPinyinBuffer(val);
+  };
+
   const hasRawLatin = hasUnconvertedLatinLetters(composedZh) || pinyinBuffer.trim().length > 0;
+  const resolvedPlaceholder =
+    placeholder ??
+    (isPhoneNumberTurn
+      ? 'Type Pinyin or digits (e.g. 433601493190)…'
+      : 'Type Pinyin (e.g. jintian, wo, xiang, chi)…');
 
   return (
-    <div className="space-y-2.5 border-t border-[#D5A34A]/35 bg-[#10201E] p-3">
-      {/* Candidate Hanzi Bar — ALWAYS shows Pinyin directly beneath each Hanzi */}
+    <div className="space-y-2 border-t-2 border-[#D9CBB2] bg-[#FAF4E8] px-3 py-2.5 sm:px-3.5">
+      {/* Live Pinyin → Hanzi Candidate Strip (EVERY candidate always displays Pinyin underneath) */}
       {pinyinBuffer.trim().length > 0 && (
-        <div className="space-y-1.5 border border-[#E5C17B]/50 bg-[#182D2B] p-2">
-          <div className="flex items-center justify-between text-[10px] text-[#E5C17B]">
-            <span className="font-semibold tracking-[0.08em] uppercase">
-              Tap Hanzi to convert “{pinyinBuffer}” (keys 1–5 or Space)
+        <div
+          className="rounded-2xl border border-[#D5A34A] bg-white p-2 shadow-sm"
+          role="listbox"
+          aria-label="Hanzi suggestions"
+        >
+          <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
+            <span className="text-[10px] font-bold text-[#8F5B1F]">
+              Tap a word for “{pinyinBuffer}” (keys 1–5, ←/→, Space)
             </span>
             <button
               type="button"
               onClick={() => setPinyinBuffer('')}
-              aria-label="Clear Pinyin buffer"
-              className="text-[#F1E5CC]/70 hover:text-[#E5C17B]"
+              aria-label="Clear Pinyin typing"
+              className="rounded-full p-0.5 text-[#5C4426]/65 hover:bg-[#EFE2C6] hover:text-[#29231F]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
           {candidates.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {candidates.map((cand, idx) => (
-                <button
-                  key={`${cand.zh}-${idx}`}
-                  type="button"
-                  onClick={() => pickCandidate(cand)}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 border border-[#D5A34A]/45 bg-[#F1E5CC] px-2.5 py-1 text-[#29231F] transition-colors hover:border-[#8F2028] hover:bg-white"
-                >
-                  <span className="text-[9px] font-bold text-[#8F5B1F] tabular-nums">
-                    {idx + 1}
-                  </span>
-                  <ChineseText
-                    zh={cand.zh}
-                    pinyin={cand.pinyin}
-                    size="xs"
-                    tone="dark"
-                    align="center"
-                  />
-                </button>
-              ))}
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {candidates.map((cand, idx) => {
+                const isActive = idx === activeIdx;
+                return (
+                  <button
+                    key={`${cand.zh}-${idx}`}
+                    type="button"
+                    role="option"
+                    aria-selected={isActive}
+                    onClick={() => pickCandidate(cand)}
+                    className={`inline-flex min-h-[46px] shrink-0 items-center gap-1.5 rounded-xl border-2 px-2.5 py-1 transition-all ${
+                      isActive
+                        ? 'border-[#C84B31] bg-[#FFF4EE] shadow-sm'
+                        : 'border-[#E2D4BA] bg-[#FAF4E8] hover:border-[#2D6A4F] hover:bg-white'
+                    }`}
+                  >
+                    {idx < 5 && (
+                      <span
+                        className={`flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold tabular-nums ${
+                          isActive
+                            ? 'bg-[#C84B31] text-white'
+                            : 'bg-[#E5D4B4] text-[#5C4426]'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                    )}
+                    <ChineseText
+                      zh={cand.zh}
+                      pinyin={cand.pinyin}
+                      size="xs"
+                      tone="dark"
+                      align="center"
+                    />
+                  </button>
+                );
+              })}
             </div>
           ) : (
-            <p className="text-[11px] text-[#F1E5CC]/75">
-              No curriculum match for “{pinyinBuffer}”. Try typing another Lesson 5/6 syllable (e.g. <span className="font-semibold text-[#E5C17B]">wo</span>, <span className="font-semibold text-[#E5C17B]">jintian</span>, <span className="font-semibold text-[#E5C17B]">xiang</span>, <span className="font-semibold text-[#E5C17B]">chi</span>).
+            <p className="px-1 text-[11px] text-[#5C4426]">
+              No Lesson 5/6 match for “{pinyinBuffer}”. Try typing another syllable like{' '}
+              <strong className="text-[#2D6A4F]">wo</strong>,{' '}
+              <strong className="text-[#2D6A4F]">jintian</strong>,{' '}
+              <strong className="text-[#2D6A4F]">xiang</strong>, or{' '}
+              <strong className="text-[#2D6A4F]">chi</strong>.
             </p>
           )}
         </div>
       )}
 
-      {/* Optional Word-Chip Helper Drawer (for Standard difficulty) */}
-      {showQuickChips && quickChips.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {quickChips.map((chip) => (
-            <button
-              key={chip.zh}
-              type="button"
-              disabled={disabled}
-              onClick={() => onChangeComposed(composedZh + chip.zh)}
-              className="border border-[#D5A34A]/40 bg-[#182D2B] px-2.5 py-1 transition-colors hover:border-[#E5C17B] disabled:opacity-40"
-            >
-              <ChineseText zh={chip.zh} pinyin={chip.pinyin} size="xs" tone="light" align="center" />
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Composed Hanzi Preview Line */}
-      {composedZh && (
-        <div className="flex items-center justify-between gap-2 border border-[#D5A34A]/35 bg-[#182D2B]/80 px-3 py-1.5">
-          <div className="min-w-0 flex-1">
-            <span className="block text-[9px] font-semibold tracking-[0.1em] text-[#E5C17B] uppercase">
-              Ready to send (Hanzi):
-            </span>
-            <span className="font-chinese text-base font-bold text-[#F1E5CC] break-all">
-              {composedZh}
-            </span>
+      {/* Easy Mode Single-Word Helper Tray (NOT full-sentence multiple-choice answers!) */}
+      {showWordTray && wordTray.length > 0 && pinyinBuffer.trim().length === 0 && (
+        <div className="space-y-1">
+          <span className="block px-0.5 text-[10px] font-bold tracking-wide text-[#2D6A4F] uppercase">
+            Word Tray · Tap words or type Pinyin
+          </span>
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {wordTray.map((chip) => (
+              <button
+                key={`${chip.zh}-${chip.en}`}
+                type="button"
+                disabled={disabled}
+                onClick={() => {
+                  onChangeTokens([...tokens, { zh: chip.zh, pinyin: chip.pinyin }]);
+                  inputRef.current?.focus();
+                }}
+                className="inline-flex min-h-[44px] shrink-0 flex-col items-center justify-center rounded-xl border border-[#2D6A4F]/30 bg-white px-2.5 py-1 shadow-xs transition-all hover:-translate-y-0.5 hover:border-[#2D6A4F] hover:bg-[#F1FAF5] disabled:opacity-40"
+              >
+                <ChineseText zh={chip.zh} pinyin={chip.pinyin} size="xs" tone="dark" align="center" />
+                <span className="text-[9px] font-medium text-[#5C4426]/75">{chip.en}</span>
+              </button>
+            ))}
           </div>
-          <button
-            type="button"
-            onClick={() => onChangeComposed(composedZh.slice(0, -1))}
-            className="border border-[#D5A34A]/35 px-2 py-1 text-[10px] font-semibold text-[#E5C17B] hover:border-[#E5C17B]"
-          >
-            Backspace
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeComposed('')}
-            className="border border-[#D5A34A]/35 px-2 py-1 text-[10px] font-semibold text-[#F1E5CC]/70 hover:text-[#F1E5CC]"
-          >
-            Clear
-          </button>
         </div>
       )}
 
-      {/* Pinyin Typing Input + Punctuation + Send */}
-      <div className="flex items-center gap-2">
-        <div className="relative flex flex-1 items-center border border-[#D5A34A]/45 bg-[#182D2B] px-2.5">
-          <Keyboard className="mr-2 h-4 w-4 shrink-0 text-[#E5C17B]" aria-hidden="true" />
+      {/* Composed Message Preview — EVERY token ALWAYS displays Pinyin directly underneath */}
+      {tokens.length > 0 && (
+        <div className="flex items-start justify-between gap-2 rounded-2xl border border-[#2D6A4F]/30 bg-white px-3 py-2 shadow-inner">
+          <div className="flex min-w-0 flex-1 flex-wrap items-end gap-x-1.5 gap-y-1">
+            {tokens.map((tok, i) => (
+              <button
+                key={`${tok.zh}-${i}`}
+                type="button"
+                onClick={() => handleRemoveAt(i)}
+                title="Tap to remove"
+                className="group rounded-lg px-1 py-0.5 transition-colors hover:bg-[#FDECE8]"
+              >
+                <ChineseText
+                  zh={tok.zh}
+                  pinyin={tok.pinyin}
+                  size="sm"
+                  tone="dark"
+                  align="center"
+                  zhClassName="group-hover:text-[#A92831]"
+                />
+              </button>
+            ))}
+          </div>
+          <div className="flex shrink-0 items-center gap-1 pt-0.5">
+            <button
+              type="button"
+              onClick={handleRemoveLast}
+              aria-label="Delete last word"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#D9CBB2] bg-[#FAF4E8] text-[#5C4426] hover:border-[#C84B31] hover:text-[#C84B31]"
+            >
+              <Delete className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeTokens([])}
+              aria-label="Clear message"
+              className="inline-flex h-8 items-center rounded-lg border border-[#D9CBB2] bg-[#FAF4E8] px-2 text-[10px] font-bold text-[#5C4426] hover:border-[#C84B31] hover:text-[#C84B31]"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Main Smartphone Message Input Bar */}
+      <div className="flex items-center gap-1.5 sm:gap-2">
+        <div
+          className={`flex min-w-0 flex-1 items-center rounded-full border-2 bg-white px-3 transition-colors ${
+            disabled
+              ? 'border-[#D9CBB2] bg-[#F2E9D8]'
+              : 'border-[#C9B694] focus-within:border-[#2D6A4F]'
+          }`}
+        >
+          <Keyboard className="mr-2 h-4 w-4 shrink-0 text-[#2D6A4F]" aria-hidden="true" />
           <input
+            ref={inputRef}
             type="text"
             value={pinyinBuffer}
             disabled={disabled}
-            onChange={(e) => {
-              const val = e.target.value;
-              // Allow direct Hanzi/digits if pasted or typed via OS IME!
-              if (/[\u4e00-\u9fff0-9+]/.test(val) && !/[a-zA-Z]/.test(val)) {
-                onChangeComposed(composedZh + val);
-                setPinyinBuffer('');
-              } else {
-                setPinyinBuffer(val);
-              }
-            }}
+            onChange={handleInputChange}
             onKeyDown={handleKeyDown}
-            placeholder={placeholder}
-            aria-label="Pinyin to Hanzi input"
-            className="h-10 w-full bg-transparent text-xs text-[#F1E5CC] placeholder:text-[#F1E5CC]/45 focus:outline-none"
+            placeholder={disabled ? 'Waiting for reply…' : resolvedPlaceholder}
+            aria-label="Type Pinyin to compose Chinese message"
+            enterKeyHint="send"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            className="h-11 w-full bg-transparent text-sm text-[#29231F] placeholder:text-[#5C4426]/55 focus:outline-none disabled:cursor-not-allowed"
           />
         </div>
 
         <button
           type="button"
           disabled={disabled}
-          onClick={() => onChangeComposed(composedZh + '？')}
+          onClick={() => appendRawToken('。')}
+          aria-label="Insert period"
+          className="hidden h-11 w-9 shrink-0 items-center justify-center rounded-full border border-[#C9B694] bg-white font-chinese text-sm font-bold text-[#5C4426] hover:border-[#2D6A4F] hover:text-[#2D6A4F] disabled:opacity-40 sm:inline-flex"
+        >
+          。
+        </button>
+
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => appendRawToken('？')}
           aria-label="Insert question mark"
-          className="h-10 w-9 shrink-0 border border-[#D5A34A]/35 bg-[#182D2B] font-chinese text-sm text-[#E5C17B] hover:border-[#E5C17B]"
+          className="hidden h-11 w-9 shrink-0 items-center justify-center rounded-full border border-[#C9B694] bg-white font-chinese text-sm font-bold text-[#5C4426] hover:border-[#2D6A4F] hover:text-[#2D6A4F] disabled:opacity-40 sm:inline-flex"
         >
           ？
         </button>
@@ -200,17 +363,17 @@ export const PinyinImeBar: React.FC<PinyinImeBarProps> = ({
           type="button"
           disabled={disabled || !composedZh.trim() || pinyinBuffer.trim().length > 0}
           onClick={onSubmit}
-          aria-label="Send Chinese message"
-          className="inline-flex h-10 shrink-0 items-center gap-1.5 bg-[#8F2028] px-3.5 text-xs font-semibold text-[#F1E5CC] transition-colors hover:bg-[#A92831] disabled:opacity-40"
+          aria-label="Send message"
+          className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-[#C84B31] px-4 text-xs font-bold text-white shadow-md transition-all hover:bg-[#A92831] active:scale-95 disabled:bg-[#C9B694] disabled:text-white/80 disabled:shadow-none"
         >
-          <Send className="h-3.5 w-3.5" />
+          <Send className="h-4 w-4" />
           <span className="hidden sm:inline">Send</span>
         </button>
       </div>
 
       {hasRawLatin && (
-        <p className="text-[10px] font-medium text-[#E5C17B]">
-          Convert Pinyin into Hanzi candidates above before sending — raw Pinyin is never accepted as Chinese text.
+        <p className="px-1 text-[10px] font-semibold text-[#8F5B1F]">
+          Tap a Hanzi word above (or press Space) to convert your Pinyin before sending.
         </p>
       )}
     </div>

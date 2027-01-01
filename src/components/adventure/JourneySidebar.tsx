@@ -1,29 +1,31 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import {
   X,
   Compass,
   Check,
-  Lock,
-  Sparkles,
   ChevronRight,
   Maximize2,
-  Award,
-  BookOpen,
-  Volume2,
 } from 'lucide-react';
 import {
   AdventureState,
   LessonId,
   getLessonCompletionSummary,
 } from '../../data/adventureState';
-import { GameScoresMap, loadGameScores } from '../../data/games';
+import { GameScoresMap } from '../../data/games';
 import { LessonZoneId } from '../../data/lessonWorlds';
 import { MainDestinationId } from '../../data/destinations';
+import {
+  TRAINING_JOURNEY_LOCATIONS,
+  TrainingJourneyLocationId,
+  getTrainingWorldSummary,
+} from '../../data/trainingWorldState';
+import { TrainingWorldSaveState } from '../../data/trainingWorldTypes';
 import { playChime } from '../../utils/audio';
+import { TrainingLandmarkIcon } from './TrainingLandmarkIcon';
 import { TravelerMascot } from './TravelerMascot';
 
 type AppRoute = 'entrance' | 'map' | MainDestinationId;
-type SidebarViewMode = 'realm' | 'academy' | 'lesson-5' | 'lesson-6';
+export type MapViewMode = 'realm' | 'academy' | 'training-world' | 'lesson-5' | 'lesson-6';
 
 interface JourneySidebarProps {
   isOpen: boolean;
@@ -31,36 +33,34 @@ interface JourneySidebarProps {
   route: AppRoute;
   activeLessonId: LessonId | null;
   activeLessonZone: LessonZoneId;
+  activeTrainingActivity: TrainingJourneyLocationId | null;
+  activeView: MapViewMode;
+  onChangeView: (view: MapViewMode) => void;
   adventure: AdventureState;
   masteredVocab: string[];
+  scores: GameScoresMap;
+  trainingState: TrainingWorldSaveState;
+  totalStars: number;
+  totalXP: number;
   muted: boolean;
   onNavigate: (nextRoute: AppRoute) => void;
   onJumpLesson: (lessonId: LessonId, zone?: LessonZoneId) => void;
+  onJumpTrainingActivity: (activityId: TrainingJourneyLocationId) => void;
   onOpenFullMap: () => void;
 }
 
 interface LessonStageNode {
-  id: LessonZoneId | 'treasure';
+  id: Exclude<LessonZoneId, 'intro'>;
   labelZh: string;
-  labelPinyin: string;
   labelEn: string;
   icon: string;
   desc: string;
 }
 
-const LESSON_STAGES: LessonStageNode[] = [
-  {
-    id: 'intro',
-    labelZh: '课程大厅',
-    labelPinyin: 'Kèchéng dàtīng',
-    labelEn: 'Lesson Hub',
-    icon: '⛩️',
-    desc: 'Courtyard & Story',
-  },
+const CORE_LESSON_STAGES: LessonStageNode[] = [
   {
     id: 'vocab',
     labelZh: '词汇探索',
-    labelPinyin: 'Cíhuì tànsuǒ',
     labelEn: 'Vocabulary',
     icon: '📖',
     desc: 'Audio & Flashcards',
@@ -68,34 +68,23 @@ const LESSON_STAGES: LessonStageNode[] = [
   {
     id: 'dialogue',
     labelZh: '课文对话',
-    labelPinyin: 'Kèwén duìhuà',
     labelEn: 'Dialogues',
     icon: '💬',
-    desc: 'Interactive Teahouse',
+    desc: 'Texts & Roleplay',
   },
   {
     id: 'grammar',
     labelZh: '语法花园',
-    labelPinyin: 'Yǔfǎ huāyuán',
     labelEn: 'Grammar',
     icon: '📐',
-    desc: 'Visual Sentence Blocks',
+    desc: 'Sentence Patterns',
   },
   {
     id: 'practice',
     labelZh: '演练挑战',
-    labelPinyin: 'Yǎnliàn tiǎozhàn',
     labelEn: 'Practice',
     icon: '🎯',
     desc: 'Mini-Games & Quizzes',
-  },
-  {
-    id: 'treasure',
-    labelZh: '宝藏宝箱',
-    labelPinyin: 'Bǎozàng bǎoxiāng',
-    labelEn: 'Treasure Chest',
-    icon: '🎁',
-    desc: 'Mastery Reward',
   },
 ];
 
@@ -105,57 +94,66 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
   route,
   activeLessonId,
   activeLessonZone,
+  activeTrainingActivity,
+  activeView,
+  onChangeView,
   adventure,
   masteredVocab,
+  scores,
+  trainingState,
+  totalStars,
+  totalXP,
   muted,
   onNavigate,
   onJumpLesson,
+  onJumpTrainingActivity,
   onOpenFullMap,
 }) => {
-  // Determine contextual view based on current route and lesson
-  const determineContextView = (): SidebarViewMode => {
-    if (activeLessonId === 'lesson-5') return 'lesson-5';
-    if (activeLessonId === 'lesson-6') return 'lesson-6';
-    if (route === 'academy') return 'academy';
-    return 'realm';
-  };
-
-  const [viewMode, setViewMode] = useState<SidebarViewMode>(determineContextView);
-
-  // Sync viewMode whenever location changes
-  useEffect(() => {
-    setViewMode(determineContextView());
-  }, [route, activeLessonId, activeLessonZone]);
-
-  const scores: GameScoresMap = loadGameScores();
-  const l5Summary = getLessonCompletionSummary('lesson-5', adventure.completedZones, masteredVocab, scores);
-  const l6Summary = getLessonCompletionSummary('lesson-6', adventure.completedZones, masteredVocab, scores);
+  const l5Summary = getLessonCompletionSummary(
+    'lesson-5',
+    adventure.completedZones,
+    masteredVocab,
+    scores
+  );
+  const l6Summary = getLessonCompletionSummary(
+    'lesson-6',
+    adventure.completedZones,
+    masteredVocab,
+    scores
+  );
+  const twSummary = getTrainingWorldSummary(trainingState, scores);
+  const activeTrainingMeta = activeTrainingActivity
+    ? TRAINING_JOURNEY_LOCATIONS.find((l) => l.id === activeTrainingActivity) ?? null
+    : null;
   const examUnlocked = l5Summary.isComplete && l6Summary.isComplete;
 
-  const currentViewingLesson =
-    viewMode === 'lesson-5' ? 'lesson-5' : viewMode === 'lesson-6' ? 'lesson-6' : null;
+  const currentViewingLesson: LessonId | null =
+    activeView === 'lesson-5' ? 'lesson-5' : activeView === 'lesson-6' ? 'lesson-6' : null;
+  const viewingSummary =
+    currentViewingLesson === 'lesson-5'
+      ? l5Summary
+      : currentViewingLesson === 'lesson-6'
+      ? l6Summary
+      : null;
 
-  // Completion check helper using true persistent data
-  const isStageCompleted = (lessonId: LessonId, zoneId: LessonZoneId | 'treasure'): boolean => {
-    if (zoneId === 'intro') return true;
-    if (zoneId === 'treasure') {
-      const summary = lessonId === 'lesson-5' ? l5Summary : l6Summary;
-      return summary.isComplete;
+  const isStageCompleted = (
+    lessonId: LessonId,
+    stageId: Exclude<LessonZoneId, 'intro'>
+  ): boolean => {
+    const summary = lessonId === 'lesson-5' ? l5Summary : l6Summary;
+    switch (stageId) {
+      case 'vocab':
+        return summary.vocabDone;
+      case 'dialogue':
+        return summary.dialogueDone;
+      case 'grammar':
+        return summary.grammarDone;
+      case 'practice':
+        return summary.practiceDone;
     }
-    return adventure.completedZones.includes(`${lessonId}:${zoneId}`);
   };
 
-  const handleStageClick = (stageId: LessonZoneId | 'treasure') => {
-    playChime('select', muted);
-    if (!currentViewingLesson) return;
-
-    if (stageId === 'treasure') {
-      // If treasure is clicked, jump to practice or show congrats
-      onJumpLesson(currentViewingLesson, 'practice');
-    } else {
-      onJumpLesson(currentViewingLesson, stageId);
-    }
-  };
+  const completedStagesCount = viewingSummary ? viewingSummary.completedCount : 0;
 
   return (
     <>
@@ -163,7 +161,7 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
       {!isOpen && (
         <aside
           aria-label="Toggle Adventure Journey Map"
-          className="fixed bottom-5 left-5 z-40 transition-all duration-300"
+          className="fixed bottom-4 left-4 z-40 transition-all duration-300 sm:bottom-5 sm:left-5"
         >
           <button
             type="button"
@@ -189,7 +187,7 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
               <TravelerMascot size="xs" animated={true} />
             </div>
 
-            {/* Map Label and Location Indicator */}
+            {/* Map Label, Location Indicator & Mini Rewards */}
             <div className="flex flex-col items-start text-left">
               <div className="flex items-center gap-1.5">
                 <span className="font-serif text-sm font-bold leading-none text-[#29231F]">
@@ -200,21 +198,27 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                 </span>
               </div>
 
-              {/* Precise Current Location Tag */}
-              <div className="mt-1 flex items-center gap-1 rounded bg-[#8F2028]/10 px-2 py-0.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#8F2028] animate-pulse" />
-                <span className="font-display text-[10px] font-bold text-[#8F2028] tracking-tight">
-                  {activeLessonId === 'lesson-5'
-                    ? `L5 · ${activeLessonZone.toUpperCase()}`
-                    : activeLessonId === 'lesson-6'
-                    ? `L6 · ${activeLessonZone.toUpperCase()}`
-                    : route === 'academy'
-                    ? 'Academy · 书院'
-                    : route === 'training-world'
-                    ? 'Training · 演练'
-                    : route === 'adventure-gate'
-                    ? 'Exam Gate · 终试'
-                    : 'City Map · 城市'}
+              <div className="mt-1 flex items-center gap-1.5">
+                <div className="flex items-center gap-1 rounded bg-[#8F2028]/10 px-2 py-0.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#8F2028] animate-pulse" />
+                  <span className="font-display text-[10px] font-bold text-[#8F2028] tracking-tight">
+                    {activeLessonId === 'lesson-5'
+                      ? `L5 · ${activeLessonZone.toUpperCase()}`
+                      : activeLessonId === 'lesson-6'
+                      ? `L6 · ${activeLessonZone.toUpperCase()}`
+                      : route === 'academy'
+                      ? 'Academy · 书院'
+                      : route === 'training-world'
+                      ? activeTrainingMeta
+                        ? `TW · ${activeTrainingMeta.shortLabel}`
+                        : 'Training · 演练'
+                      : route === 'adventure-gate'
+                      ? 'Exam Gate · 终试'
+                      : 'City Map · 城市'}
+                  </span>
+                </div>
+                <span className="tabular-nums text-[10px] font-bold text-[#7A5214]">
+                  ⭐ {totalStars}
                 </span>
               </div>
             </div>
@@ -228,19 +232,19 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
         </aside>
       )}
 
-      {/* 2. EXPANDED STATE: Interactive Journey Sidebar Drawer */}
+      {/* 2. EXPANDED STATE: Compact Right Side Panel (Desktop) / Bottom Sheet (Mobile) */}
       {isOpen && (
         <>
           {/* Mobile Backdrop (click to collapse) */}
           <div
-            className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px] md:hidden animate-fade-in"
+            className="fixed inset-0 z-30 bg-black/45 backdrop-blur-[2px] md:hidden animate-fade-in"
             onClick={onToggle}
             aria-hidden="true"
           />
 
           <aside
             aria-label="Learning Journey Companion Sidebar"
-            className="fixed top-0 right-0 z-40 flex h-full w-[330px] sm:w-[370px] flex-col border-l-4 border-[#8F2028] bg-[#F2E5CB] shadow-[-14px_0_45px_rgba(0,0,0,0.65)] transition-transform duration-300 animate-slide-left"
+            className="fixed inset-x-0 bottom-0 z-40 flex h-[64vh] max-h-[540px] flex-col rounded-t-3xl border-t-4 border-[#8F2028] bg-[#F2E5CB] shadow-[0_-14px_45px_rgba(0,0,0,0.65)] animate-slide-up md:inset-x-auto md:top-16 md:bottom-0 md:right-0 md:h-[calc(100vh-4rem)] md:max-h-none md:w-[320px] xl:w-[340px] md:rounded-none md:border-t-0 md:border-l-4 md:shadow-[-10px_0_32px_rgba(0,0,0,0.45)] md:animate-slide-left"
             style={{
               backgroundImage: `
                 radial-gradient(circle at 10% 10%, rgba(213, 163, 74, 0.25) 0%, transparent 40%),
@@ -249,6 +253,11 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
               `,
             }}
           >
+            {/* Mobile Sheet Drag Handle */}
+            <div className="relative z-10 flex shrink-0 justify-center pt-2 md:hidden" aria-hidden="true">
+              <span className="h-1 w-10 rounded-full bg-[#8F2028]/30" />
+            </div>
+
             {/* Painted Backdrop Hill Accents */}
             <div
               className="pointer-events-none absolute inset-0 overflow-hidden opacity-20"
@@ -259,40 +268,39 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
             </div>
 
             {/* Top Header Bar */}
-            <div className="relative z-10 flex shrink-0 items-center justify-between border-b-2 border-[#8F2028]/25 bg-[#E6D4B2]/80 px-4 py-3 backdrop-blur-sm">
-              <div className="flex items-center gap-2.5">
+            <div className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b-2 border-[#8F2028]/20 bg-[#E6D4B2]/80 px-3.5 py-2.5 backdrop-blur-sm">
+              <div className="flex min-w-0 items-center gap-2">
                 <TravelerMascot size="xs" animated={true} />
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-serif text-base font-bold text-[#29231F]">
+                    <span className="truncate font-serif text-sm font-bold text-[#29231F]">
                       寻宝历险图
                     </span>
-                    <span className="text-[10px] font-semibold text-[#8F5B1F]">
+                    <span className="hidden text-[10px] font-semibold text-[#8F5B1F] sm:inline">
                       Journey Map
                     </span>
                   </div>
-                  <p className="text-[9px] font-bold text-[#8F2028] tracking-wider uppercase">
+                  <p className="truncate text-[9px] font-bold text-[#8F2028] tracking-wider uppercase">
                     Your Path to the Treasure
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5">
-                {/* Full World Map Button */}
+              {/* Prominent Expand Map + Collapse Controls */}
+              <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
                     playChime('select', muted);
                     onOpenFullMap();
                   }}
-                  title="Open full panoramic world map"
-                  aria-label="Open full panoramic world map"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#8F2028]/40 bg-[#FAF2E2] text-[#8F2028] shadow transition-colors hover:bg-[#8F2028] hover:text-[#FAF2E2]"
+                  aria-label="Expand full illustrated treasure map"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#8F2028] bg-[#8F2028] px-2.5 text-[11px] font-bold text-[#F1E5CC] shadow-sm transition-all hover:bg-[#A92831]"
                 >
-                  <Maximize2 className="h-4 w-4" />
+                  <Maximize2 className="h-3.5 w-3.5 text-[#E5C17B]" />
+                  <span>Expand Map</span>
                 </button>
 
-                {/* Close / Collapse Button */}
                 <button
                   type="button"
                   onClick={() => {
@@ -300,163 +308,194 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                     onToggle();
                   }}
                   aria-label="Collapse journey sidebar"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#8F2028]/40 bg-[#FAF2E2] text-[#8F2028] shadow transition-colors hover:bg-[#8F2028] hover:text-[#FAF2E2]"
+                  title="Collapse sidebar"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#8F2028]/40 bg-[#FAF2E2] text-[#8F2028] shadow-sm transition-colors hover:bg-[#8F2028] hover:text-[#FAF2E2]"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
+            {/* Compact Live Rewards Bar (Stars & XP from single source of truth) */}
+            <div
+              className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-[#8F2028]/15 bg-[#EFE2C6]/90 px-3.5 py-2"
+              aria-label="Current rewards"
+            >
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5A34A]/60 bg-[#FAF4E8] px-2.5 py-1 shadow-sm">
+                <span aria-hidden="true" className="text-sm leading-none">⭐</span>
+                <span className="tabular-nums text-xs font-extrabold text-[#29231F]">
+                  {totalStars}
+                </span>
+                <span className="text-[10px] font-bold text-[#8F5B1F]">
+                  {totalStars === 1 ? 'Star' : 'Stars'}
+                </span>
+              </div>
+
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5A34A]/60 bg-[#FAF4E8] px-2.5 py-1 shadow-sm">
+                <span aria-hidden="true" className="text-sm leading-none">✨</span>
+                <span className="tabular-nums text-xs font-extrabold text-[#29231F]">
+                  {totalXP}
+                </span>
+                <span className="text-[10px] font-bold text-[#8F5B1F]">XP</span>
+              </div>
+            </div>
+
             {/* Quick Context Breadcrumb Switcher */}
-            <div className="relative z-10 flex items-center gap-1 border-b border-[#8F2028]/20 bg-[#F4E9D5]/90 px-3 py-2 text-[11px] font-bold">
-              <button
-                type="button"
-                onClick={() => {
-                  playChime('select', muted);
-                  setViewMode('realm');
-                }}
-                className={`rounded-md px-2.5 py-1 transition-all ${
-                  viewMode === 'realm'
-                    ? 'bg-[#8F2028] text-[#F1E5CC] shadow'
-                    : 'text-[#29231F] hover:bg-[#E6D4B2]'
-                }`}
-              >
-                🗺️ Realm
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playChime('select', muted);
-                  setViewMode('academy');
-                }}
-                className={`rounded-md px-2.5 py-1 transition-all ${
-                  viewMode === 'academy'
-                    ? 'bg-[#8F2028] text-[#F1E5CC] shadow'
-                    : 'text-[#29231F] hover:bg-[#E6D4B2]'
-                }`}
-              >
-                🏫 Academy
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playChime('select', muted);
-                  setViewMode('lesson-5');
-                }}
-                className={`rounded-md px-2.5 py-1 transition-all ${
-                  viewMode === 'lesson-5'
-                    ? 'bg-[#8F2028] text-[#F1E5CC] shadow'
-                    : 'text-[#29231F] hover:bg-[#E6D4B2]'
-                }`}
-              >
-                📖 L5
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playChime('select', muted);
-                  setViewMode('lesson-6');
-                }}
-                className={`rounded-md px-2.5 py-1 transition-all ${
-                  viewMode === 'lesson-6'
-                    ? 'bg-[#8F2028] text-[#F1E5CC] shadow'
-                    : 'text-[#29231F] hover:bg-[#E6D4B2]'
-                }`}
-              >
-                🏮 L6
-              </button>
+            <div className="relative z-10 flex shrink-0 items-center gap-1 border-b border-[#8F2028]/20 bg-[#F4E9D5]/90 px-2.5 py-1.5 text-[10px] font-bold">
+              {(
+                [
+                  { id: 'realm', label: 'Realm' },
+                  { id: 'academy', label: 'Academy' },
+                  { id: 'training-world', label: 'Training' },
+                  { id: 'lesson-5', label: 'L5' },
+                  { id: 'lesson-6', label: 'L6' },
+                ] as { id: MapViewMode; label: string }[]
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    playChime('select', muted);
+                    onChangeView(tab.id);
+                  }}
+                  className={`flex-1 rounded-md px-1.5 py-1 text-center whitespace-nowrap transition-all ${
+                    activeView === tab.id
+                      ? 'bg-[#8F2028] text-[#F1E5CC] shadow'
+                      : 'text-[#29231F] hover:bg-[#E6D4B2]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
             {/* Scrollable Trail Body */}
-            <div className="relative z-10 flex-1 overflow-y-auto px-4 py-4 space-y-6">
+            <div className="adventure-scroll relative z-10 flex-1 overflow-y-auto px-3.5 py-3.5">
               {/* ======================================================== */}
-              {/* CONTEXT A: INDIVIDUAL LESSON (Lesson 5 or Lesson 6 Trail) */}
+              {/* CONTEXT A: INDIVIDUAL LESSON (All 4 Core Stages Always Visible) */}
               {/* ======================================================== */}
-              {(viewMode === 'lesson-5' || viewMode === 'lesson-6') && (
+              {(activeView === 'lesson-5' || activeView === 'lesson-6') && currentViewingLesson && viewingSummary && (
                 <div className="relative">
-                  {/* Lesson Title Banner */}
-                  <div className="mb-4 text-center">
-                    <span className="font-serif text-lg font-bold text-[#29231F]">
-                      {viewMode === 'lesson-5'
-                        ? '第五课 · 今天我休息'
-                        : '第六课 · 你的手机号是多少？'}
-                    </span>
-                    <p className="text-[11px] font-bold text-[#8F5B1F]">
-                      {viewMode === 'lesson-5' ? 'Lesson 5 Journey' : 'Lesson 6 Journey'}
-                    </p>
+                  {/* Lesson Title Header + Progress + Quick Hub Link */}
+                  <div className="mb-2 flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="block truncate font-serif text-base font-bold text-[#29231F]">
+                        {activeView === 'lesson-5'
+                          ? '第五课 · 今天我休息'
+                          : '第六课 · 你的手机号是多少？'}
+                      </span>
+                      <div className="mt-0.5 flex items-center gap-2 text-[10px] font-bold">
+                        <span className="text-[#8F5B1F]">
+                          {activeView === 'lesson-5' ? 'Lesson 5' : 'Lesson 6'}
+                        </span>
+                        <span className="text-[#8F2028]/40">·</span>
+                        <span
+                          className={`tabular-nums ${
+                            viewingSummary.isComplete ? 'text-[#2D6A4F]' : 'text-[#8F2028]'
+                          }`}
+                        >
+                          {completedStagesCount}/4 Complete
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playChime('enter', muted);
+                        onJumpLesson(currentViewingLesson, 'intro');
+                      }}
+                      className={`shrink-0 rounded-md border px-2 py-1 text-[10px] font-bold transition-colors ${
+                        activeLessonId === currentViewingLesson && activeLessonZone === 'intro'
+                          ? 'border-[#8F2028] bg-[#8F2028] text-[#F1E5CC]'
+                          : 'border-[#8F2028]/35 bg-[#FAF4E8] text-[#8F2028] hover:bg-white'
+                      }`}
+                    >
+                      Hub
+                    </button>
                   </div>
 
-                  {/* Winding Adventure Route Container */}
-                  <div className="relative pl-6 pr-2">
+                  {/* Winding Adventure Route Container — extra top padding keeps panda bubble visible */}
+                  <div className="relative pt-7 pl-2 pr-1">
                     {/* Organic Winding SVG Walking Trail */}
                     <div
-                      className="pointer-events-none absolute left-10 top-8 bottom-12 w-6 -translate-x-1/2"
+                      className="pointer-events-none absolute left-[31px] top-12 bottom-10 w-6 -translate-x-1/2"
                       aria-hidden="true"
                     >
                       <svg
                         className="h-full w-full"
-                        viewBox="0 0 24 500"
+                        viewBox="0 0 24 300"
                         preserveAspectRatio="none"
                       >
                         {/* Base stepping stone trail */}
                         <path
-                          d="M 12 0 Q 22 70 12 125 T 12 250 T 12 375 T 12 500"
+                          d="M 12 0 Q 20 50 12 100 T 12 200 T 12 300"
                           stroke="#C8B080"
                           strokeWidth="6"
                           strokeDasharray="4 6"
                           fill="none"
                         />
-                        {/* Illuminated Golden Path for Completed Progress */}
+                        {/* Illuminated progress trail proportional to completed stages */}
                         <path
-                          d="M 12 0 Q 22 70 12 125 T 12 250 T 12 375 T 12 500"
-                          stroke="#D5A34A"
+                          d="M 12 0 Q 20 50 12 100 T 12 200 T 12 300"
+                          stroke={viewingSummary.isComplete ? '#2D6A4F' : '#D5A34A'}
                           strokeWidth="3"
                           fill="none"
-                          className="opacity-70"
+                          pathLength={4}
+                          strokeDasharray={`${Math.max(0, completedStagesCount)} 4`}
+                          className="transition-all duration-500"
                         />
                       </svg>
                     </div>
 
-                    {/* Sequential Trail Stops */}
-                    <div className="space-y-4 relative z-10">
-                      {LESSON_STAGES.map((stage, idx) => {
+                    {/* All 4 Sequential Core Learning Stages — Always Visible */}
+                    <div className="relative z-10 space-y-3">
+                      {CORE_LESSON_STAGES.map((stage) => {
                         const isCurrent =
                           activeLessonId === currentViewingLesson &&
                           activeLessonZone === stage.id;
-                        const isCompleted = currentViewingLesson
-                          ? isStageCompleted(currentViewingLesson, stage.id)
-                          : false;
+                        const isCompleted = isStageCompleted(currentViewingLesson, stage.id);
 
                         return (
                           <div
                             key={stage.id}
-                            className="relative flex items-center gap-3"
+                            className="relative flex items-center gap-2.5"
                           >
-                            {/* Stop Landmark Circle / Interactive Paver Stone */}
+                            {/* Stop Landmark Circle */}
                             <button
                               type="button"
-                              onClick={() => handleStageClick(stage.id)}
-                              aria-label={`Jump to ${stage.labelEn} (${stage.labelZh})`}
-                              className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 transition-all duration-200 hover:scale-110 shadow-md ${
+                              onClick={() => {
+                                playChime('select', muted);
+                                onJumpLesson(currentViewingLesson, stage.id);
+                              }}
+                              aria-label={`Jump to ${stage.labelEn} (${stage.labelZh})${
+                                isCompleted ? ' — Completed' : isCurrent ? ' — Current' : ' — Upcoming'
+                              }`}
+                              className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 transition-all duration-200 hover:scale-105 shadow-sm ${
                                 isCurrent
-                                  ? 'border-[#8F2028] bg-[#FAF2E2] ring-4 ring-[#8F2028]/30 scale-105'
+                                  ? 'border-[#8F2028] bg-[#FAF2E2] ring-4 ring-[#8F2028]/25 scale-105'
                                   : isCompleted
-                                  ? 'border-[#D5A34A] bg-[#FAF2E2] text-[#8F2028]'
-                                  : 'border-[#8F2028]/35 bg-[#E8DAC0] text-[#29231F]/70 hover:bg-white'
+                                  ? 'border-[#2D6A4F] bg-[#EDF6F1] text-[#2D6A4F]'
+                                  : 'border-[#8F2028]/30 bg-[#E8DAC0] text-[#29231F]/70 hover:bg-white'
                               }`}
                             >
-                              <span className="text-xl">{stage.icon}</span>
+                              <span className="text-lg">{stage.icon}</span>
 
-                              {/* Completed Seal Badge */}
-                              {isCompleted && !isCurrent && (
-                                <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#8F2028] text-[9px] font-bold text-[#F1E5CC] shadow">
-                                  ✓
+                              {/* Completed Green Checkmark Seal — always visible when complete */}
+                              {isCompleted && (
+                                <span
+                                  className={`absolute -right-1.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#FAF2E2] bg-[#2D6A4F] text-white shadow ${
+                                    isCurrent ? '-bottom-1.5' : '-top-1.5'
+                                  }`}
+                                  title={`${stage.labelEn} Complete`}
+                                >
+                                  <Check className="h-3 w-3 stroke-[3]" />
                                 </span>
                               )}
 
-                              {/* Exact Traveler Marker */}
+                              {/* Panda Traveler Marker on Current Stage */}
                               {isCurrent && (
-                                <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+                                <div className="pointer-events-none absolute -top-9 left-1/2 z-20 -translate-x-1/2">
                                   <TravelerMascot
                                     size="xs"
                                     animated={true}
@@ -467,48 +506,90 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                               )}
                             </button>
 
-                            {/* Destination Label and Description Button */}
+                            {/* Stage Label & Status Card */}
                             <button
                               type="button"
-                              onClick={() => handleStageClick(stage.id)}
-                              className={`flex-1 rounded-xl border p-2.5 text-left transition-all hover:bg-white ${
+                              onClick={() => {
+                                playChime('select', muted);
+                                onJumpLesson(currentViewingLesson, stage.id);
+                              }}
+                              className={`flex-1 rounded-xl border px-3 py-2 text-left transition-all hover:bg-white ${
                                 isCurrent
                                   ? 'border-[#8F2028] bg-white shadow-md'
                                   : isCompleted
-                                  ? 'border-[#D5A34A]/50 bg-[#FAF4E8]'
-                                  : 'border-[#8F2028]/25 bg-[#EFE3C8]/70 hover:border-[#8F2028]'
+                                  ? 'border-[#2D6A4F]/50 bg-[#F3FAF6]'
+                                  : 'border-[#8F2028]/25 bg-[#EFE3C8]/75 hover:border-[#8F2028]'
                               }`}
                             >
-                              <div className="flex items-center justify-between">
-                                <span className="font-serif text-sm font-bold text-[#29231F]">
-                                  {stage.labelZh}
+                              <div className="flex items-center justify-between gap-1.5">
+                                <span className="font-serif text-sm font-bold leading-tight text-[#29231F]">
+                                  {stage.labelEn}
                                 </span>
                                 <span
-                                  className={`text-[9px] font-bold uppercase tracking-wider ${
-                                    isCurrent
-                                      ? 'text-[#8F2028]'
-                                      : isCompleted
-                                      ? 'text-[#3B5249]'
-                                      : 'text-[#8F5B1F]'
+                                  className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+                                    isCompleted
+                                      ? 'bg-[#2D6A4F]/15 text-[#2D6A4F]'
+                                      : isCurrent
+                                      ? 'bg-[#8F2028]/12 text-[#8F2028]'
+                                      : 'bg-[#8F5B1F]/10 text-[#8F5B1F]'
                                   }`}
                                 >
-                                  {isCurrent
-                                    ? 'Active'
-                                    : isCompleted
-                                    ? 'Explored'
-                                    : 'Upcoming'}
+                                  {isCompleted ? (
+                                    <>
+                                      <Check className="h-2.5 w-2.5 stroke-[3]" />
+                                      <span>Complete</span>
+                                    </>
+                                  ) : isCurrent ? (
+                                    <span>Current</span>
+                                  ) : (
+                                    <span>Upcoming</span>
+                                  )}
                                 </span>
                               </div>
-                              <p className="text-[11px] font-bold text-[#8F2028]">
-                                {stage.labelEn}
-                              </p>
-                              <p className="mt-0.5 text-[10px] text-[#29231F]/70">
-                                {stage.desc}
-                              </p>
+                              <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px]">
+                                <span className="font-medium text-[#8F2028]">
+                                  {stage.labelZh}
+                                </span>
+                                <span className="truncate text-[#29231F]/65">
+                                  {isCompleted && isCurrent ? 'Current · ' : ''}
+                                  {stage.id === 'vocab'
+                                    ? `${viewingSummary.vocabMastered}/${viewingSummary.vocabTotal} words`
+                                    : stage.id === 'practice'
+                                    ? `⭐ ${viewingSummary.gameStats.stars}/${viewingSummary.gameStats.maxStars}`
+                                    : stage.desc}
+                                </span>
+                              </div>
                             </button>
                           </div>
                         );
                       })}
+                    </div>
+
+                    {/* Compact Treasure Chest Capstone */}
+                    <div
+                      className={`mt-3.5 flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors ${
+                        viewingSummary.isComplete
+                          ? 'border-[#D5A34A] bg-[#FAF4E8] shadow-sm'
+                          : 'border-dashed border-[#8F2028]/30 bg-[#E8DAC0]/50'
+                      }`}
+                    >
+                      <span className="text-lg leading-none" aria-hidden="true">
+                        {viewingSummary.isComplete ? '🏆' : '🎁'}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[11px] font-bold text-[#29231F]">
+                          {viewingSummary.isComplete
+                            ? 'Lesson Seal Unlocked!'
+                            : 'Lesson Treasure Chest'}
+                        </p>
+                        <p className="text-[10px] text-[#8F5B1F]">
+                          {viewingSummary.isComplete
+                            ? 'All 4 stages completed'
+                            : `Complete ${4 - completedStagesCount} more ${
+                                4 - completedStagesCount === 1 ? 'stage' : 'stages'
+                              }`}
+                        </p>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -517,10 +598,10 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
               {/* ======================================================== */}
               {/* CONTEXT B: ACADEMY HUB (Lesson 5 & Lesson 6 Overview) */}
               {/* ======================================================== */}
-              {viewMode === 'academy' && (
-                <div className="space-y-4">
+              {activeView === 'academy' && (
+                <div className="space-y-3.5">
                   <div className="text-center">
-                    <span className="font-serif text-lg font-bold text-[#29231F]">
+                    <span className="font-serif text-base font-bold text-[#29231F]">
                       书院双阁历险路
                     </span>
                     <p className="text-[11px] font-bold text-[#8F5B1F]">
@@ -530,14 +611,16 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
 
                   {/* Lesson 5 Card */}
                   <div
-                    className={`relative rounded-2xl border-2 p-4 transition-all ${
+                    className={`relative rounded-2xl border-2 p-3.5 transition-all ${
                       activeLessonId === 'lesson-5'
                         ? 'border-[#8F2028] bg-white shadow-lg ring-4 ring-[#8F2028]/20'
+                        : l5Summary.isComplete
+                        ? 'border-[#2D6A4F]/60 bg-[#F3FAF6]'
                         : 'border-[#8F2028]/40 bg-[#FAF2E2] hover:bg-white'
                     }`}
                   >
                     {activeLessonId === 'lesson-5' && (
-                      <div className="absolute -top-3 right-4 z-10">
+                      <div className="pointer-events-none absolute -top-3 right-3 z-10">
                         <TravelerMascot
                           size="xs"
                           animated={true}
@@ -555,22 +638,33 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                       className="w-full text-left"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#8F2028] bg-[#3B5249] text-xl font-bold text-[#E5C17B] shadow-inner">
+                        <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#8F2028] bg-[#3B5249] text-lg font-bold text-[#E5C17B] shadow-inner">
                           五
+                          {l5Summary.isComplete && (
+                            <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#2D6A4F] text-white shadow">
+                              <Check className="h-2.5 w-2.5 stroke-[3]" />
+                            </span>
+                          )}
                         </div>
-                        <div>
-                          <h4 className="font-serif text-base font-bold text-[#29231F]">
+                        <div className="min-w-0">
+                          <h4 className="truncate font-serif text-sm font-bold text-[#29231F]">
                             第五课 · 今天我休息
                           </h4>
-                          <p className="text-xs font-bold text-[#3B5249]">
+                          <p className="text-[11px] font-bold text-[#3B5249]">
                             Lesson 5 · Sunlit Courtyard
                           </p>
                         </div>
                       </div>
-                      <div className="mt-3 flex items-center justify-between text-xs font-bold text-[#8F2028]">
-                        <span>{l5Summary.completedCount}/4 Stages Explored</span>
-                        <span className="inline-flex items-center gap-1">
-                          Enter Lesson <ChevronRight className="h-3.5 w-3.5" />
+                      <div className="mt-2.5 flex items-center justify-between text-[11px] font-bold">
+                        <span
+                          className={
+                            l5Summary.isComplete ? 'text-[#2D6A4F]' : 'text-[#8F2028]'
+                          }
+                        >
+                          {l5Summary.completedCount}/4 Stages Complete
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 text-[#8F2028]">
+                          Enter <ChevronRight className="h-3.5 w-3.5" />
                         </span>
                       </div>
                     </button>
@@ -578,14 +672,16 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
 
                   {/* Lesson 6 Card */}
                   <div
-                    className={`relative rounded-2xl border-2 p-4 transition-all ${
+                    className={`relative rounded-2xl border-2 p-3.5 transition-all ${
                       activeLessonId === 'lesson-6'
                         ? 'border-[#8F2028] bg-white shadow-lg ring-4 ring-[#8F2028]/20'
+                        : l6Summary.isComplete
+                        ? 'border-[#2D6A4F]/60 bg-[#F3FAF6]'
                         : 'border-[#8F2028]/40 bg-[#FAF2E2] hover:bg-white'
                     }`}
                   >
                     {activeLessonId === 'lesson-6' && (
-                      <div className="absolute -top-3 right-4 z-10">
+                      <div className="pointer-events-none absolute -top-3 right-3 z-10">
                         <TravelerMascot
                           size="xs"
                           animated={true}
@@ -603,22 +699,33 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                       className="w-full text-left"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#8F2028] bg-[#8F2028] text-xl font-bold text-[#F1E5CC] shadow-inner">
+                        <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#8F2028] bg-[#8F2028] text-lg font-bold text-[#F1E5CC] shadow-inner">
                           六
+                          {l6Summary.isComplete && (
+                            <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#2D6A4F] text-white shadow">
+                              <Check className="h-2.5 w-2.5 stroke-[3]" />
+                            </span>
+                          )}
                         </div>
-                        <div>
-                          <h4 className="font-serif text-base font-bold text-[#29231F]">
+                        <div className="min-w-0">
+                          <h4 className="truncate font-serif text-sm font-bold text-[#29231F]">
                             第六课 · 你的手机号是多少？
                           </h4>
-                          <p className="text-xs font-bold text-[#8F2028]">
+                          <p className="text-[11px] font-bold text-[#8F2028]">
                             Lesson 6 · Lantern Street
                           </p>
                         </div>
                       </div>
-                      <div className="mt-3 flex items-center justify-between text-xs font-bold text-[#8F2028]">
-                        <span>{l6Summary.completedCount}/4 Stages Explored</span>
-                        <span className="inline-flex items-center gap-1">
-                          Enter Lesson <ChevronRight className="h-3.5 w-3.5" />
+                      <div className="mt-2.5 flex items-center justify-between text-[11px] font-bold">
+                        <span
+                          className={
+                            l6Summary.isComplete ? 'text-[#2D6A4F]' : 'text-[#8F2028]'
+                          }
+                        >
+                          {l6Summary.completedCount}/4 Stages Complete
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 text-[#8F2028]">
+                          Enter <ChevronRight className="h-3.5 w-3.5" />
                         </span>
                       </div>
                     </button>
@@ -627,12 +734,198 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
               )}
 
               {/* ======================================================== */}
+              {/* CONTEXT D: TRAINING WORLD (7 Discoverable Locations) */}
+              {/* ======================================================== */}
+              {activeView === 'training-world' && (
+                <div className="relative">
+                  <div className="mb-2 flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="block truncate font-serif text-base font-bold text-[#29231F]">
+                        演练天地 · Training World
+                      </span>
+                      <div className="mt-0.5 flex items-center gap-2 text-[10px] font-bold">
+                        <span className="text-[#2E4A62]">7 Locations</span>
+                        <span className="text-[#8F2028]/40">·</span>
+                        <span
+                          className={`tabular-nums ${
+                            twSummary.completedSignatureCount === twSummary.totalSignatureCount
+                              ? 'text-[#2D6A4F]'
+                              : 'text-[#8F2028]'
+                          }`}
+                        >
+                          {twSummary.completedSignatureCount}/{twSummary.totalSignatureCount} Games Done
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playChime('enter', muted);
+                        onNavigate('training-world');
+                      }}
+                      className={`shrink-0 rounded-md border px-2 py-1 text-[10px] font-bold transition-colors ${
+                        route === 'training-world' && !activeTrainingActivity
+                          ? 'border-[#8F2028] bg-[#8F2028] text-[#F1E5CC]'
+                          : 'border-[#8F2028]/35 bg-[#FAF4E8] text-[#8F2028] hover:bg-white'
+                      }`}
+                    >
+                      Hub
+                    </button>
+                  </div>
+
+                  {/* Winding Trail Connecting All 7 Training World Destinations */}
+                  <div className="relative pt-6 pl-1.5 pr-0.5">
+                    <div
+                      className="pointer-events-none absolute left-[28px] top-10 bottom-8 w-4 -translate-x-1/2"
+                      aria-hidden="true"
+                    >
+                      <svg className="h-full w-full" viewBox="0 0 16 420" preserveAspectRatio="none">
+                        <path
+                          d="M 8 0 Q 14 60 8 120 T 8 240 T 8 360 T 8 420"
+                          stroke="#C8B080"
+                          strokeWidth="4"
+                          strokeDasharray="4 6"
+                          fill="none"
+                        />
+                      </svg>
+                    </div>
+
+                    <div className="relative z-10 space-y-2.5">
+                      {TRAINING_JOURNEY_LOCATIONS.map((loc) => {
+                        const progress = twSummary.byId[loc.id];
+                        const isCurrent =
+                          route === 'training-world' && activeTrainingActivity === loc.id;
+                        const isCompleted = progress.status === 'completed';
+                        const isInProgress = progress.status === 'in-progress';
+
+                        return (
+                          <div key={loc.id} className="relative flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playChime('select', muted);
+                                onJumpTrainingActivity(loc.id);
+                              }}
+                              aria-label={`Open ${loc.en} (${loc.zh}) — ${
+                                isCompleted
+                                  ? 'Completed'
+                                  : isInProgress
+                                  ? 'In progress'
+                                  : 'Not started'
+                              }`}
+                              className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 p-1 transition-all duration-200 hover:scale-105 shadow-sm ${
+                                loc.accentBg
+                              } ${
+                                isCurrent
+                                  ? 'border-[#8F2028] ring-4 ring-[#8F2028]/25 scale-105'
+                                  : isCompleted
+                                  ? 'border-[#2D6A4F]'
+                                  : isInProgress
+                                  ? 'border-[#D5A34A]'
+                                  : 'border-[#8F2028]/35'
+                              }`}
+                            >
+                              <TrainingLandmarkIcon id={loc.id} className="h-full w-full" />
+
+                              {isCompleted && (
+                                <span
+                                  className={`absolute -right-1.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-[#FAF2E2] bg-[#2D6A4F] text-white shadow ${
+                                    isCurrent ? '-bottom-1.5' : '-top-1.5'
+                                  }`}
+                                >
+                                  <Check className="h-2.5 w-2.5 stroke-[3]" />
+                                </span>
+                              )}
+
+                              {!isCompleted && isInProgress && (
+                                <span
+                                  className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-[#FAF2E2] bg-[#D5A34A] shadow"
+                                  aria-hidden="true"
+                                />
+                              )}
+
+                              {isCurrent && (
+                                <div className="pointer-events-none absolute -top-9 left-1/2 z-20 -translate-x-1/2">
+                                  <TravelerMascot
+                                    size="xs"
+                                    animated={true}
+                                    showBubble={true}
+                                    bubbleText="Here!"
+                                  />
+                                </div>
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playChime('select', muted);
+                                onJumpTrainingActivity(loc.id);
+                              }}
+                              className={`flex-1 min-w-0 rounded-xl border px-2.5 py-2 text-left transition-all hover:bg-white ${
+                                isCurrent
+                                  ? 'border-[#8F2028] bg-white shadow-md'
+                                  : isCompleted
+                                  ? 'border-[#2D6A4F]/50 bg-[#F3FAF6]'
+                                  : isInProgress
+                                  ? 'border-[#D5A34A]/65 bg-[#FFF9ED]'
+                                  : 'border-[#8F2028]/25 bg-[#EFE3C8]/75 hover:border-[#8F2028]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="truncate font-serif text-[13px] font-bold leading-tight text-[#29231F]">
+                                  {loc.en}
+                                </span>
+                                <span
+                                  className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider ${
+                                    isCompleted
+                                      ? 'bg-[#2D6A4F]/15 text-[#2D6A4F]'
+                                      : isInProgress
+                                      ? 'bg-[#D5A34A]/25 text-[#8F5B1F]'
+                                      : 'bg-[#8F5B1F]/10 text-[#6F5230]'
+                                  }`}
+                                >
+                                  {isCompleted ? (
+                                    <>
+                                      <Check className="h-2.5 w-2.5 stroke-[3]" />
+                                      <span>Done</span>
+                                    </>
+                                  ) : isInProgress ? (
+                                    <span>Active</span>
+                                  ) : (
+                                    <span>New</span>
+                                  )}
+                                </span>
+                              </div>
+                              <div className="mt-0.5 flex items-center justify-between gap-1.5 text-[10px]">
+                                <span className={`truncate font-medium ${loc.accentText}`}>
+                                  {loc.zh}
+                                </span>
+                                <span className="shrink-0 text-[9px] font-semibold text-[#29231F]/65 tabular-nums">
+                                  {progress.meta}
+                                </span>
+                              </div>
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <p className="mt-3 rounded-lg border border-dashed border-[#8F5B1F]/35 bg-[#FAF4E8]/80 px-2.5 py-2 text-[9px] leading-relaxed text-[#5C4426]">
+                      <strong>Note:</strong> Atelier tracks Listening &amp; Vocab scores only. Reading, Completion, Grammar &amp; Hanzi benches aren’t tracked yet.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* ======================================================== */}
               {/* CONTEXT C: MAIN REALM (Academy, Training, Final Journey) */}
               {/* ======================================================== */}
-              {viewMode === 'realm' && (
-                <div className="space-y-4">
+              {activeView === 'realm' && (
+                <div className="space-y-3">
                   <div className="text-center">
-                    <span className="font-serif text-lg font-bold text-[#29231F]">
+                    <span className="font-serif text-base font-bold text-[#29231F]">
                       中国之旅三大境界
                     </span>
                     <p className="text-[11px] font-bold text-[#8F5B1F]">
@@ -647,60 +940,73 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                       playChime('select', muted);
                       onNavigate('academy');
                     }}
-                    className={`w-full rounded-2xl border-2 p-4 text-left transition-all ${
+                    className={`w-full rounded-2xl border-2 p-3.5 text-left transition-all ${
                       route === 'academy'
                         ? 'border-[#8F2028] bg-white shadow-lg ring-4 ring-[#8F2028]/20'
                         : 'border-[#8F2028]/40 bg-[#FAF2E2] hover:bg-white'
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#8F2028] bg-[#3B5249] text-2xl shadow-inner">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#8F2028] bg-[#3B5249] text-xl shadow-inner">
                         🏫
                       </div>
-                      <div className="flex-1">
-                        <h4 className="font-serif text-base font-bold text-[#29231F]">
+                      <div className="min-w-0 flex-1">
+                        <h4 className="font-serif text-sm font-bold text-[#29231F]">
                           中国书院
                         </h4>
                         <p className="text-xs font-bold text-[#3B5249]">
                           Chinese Academy
                         </p>
                         <p className="text-[10px] text-[#29231F]/70">
-                          Lessons 5 &amp; 6 Modules
+                          L5: {l5Summary.completedCount}/4 · L6: {l6Summary.completedCount}/4 Complete
                         </p>
                       </div>
                     </div>
                   </button>
 
                   {/* 2. Training World */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playChime('select', muted);
-                      onNavigate('training-world');
-                    }}
-                    className={`w-full rounded-2xl border-2 p-4 text-left transition-all ${
+                  <div
+                    className={`w-full rounded-2xl border-2 p-3.5 transition-all ${
                       route === 'training-world'
                         ? 'border-[#8F2028] bg-white shadow-lg ring-4 ring-[#8F2028]/20'
                         : 'border-[#8F2028]/40 bg-[#FAF2E2] hover:bg-white'
                     }`}
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#8F2028] bg-[#2E4A62] text-2xl shadow-inner">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playChime('select', muted);
+                        onNavigate('training-world');
+                      }}
+                      className="flex w-full items-center gap-3 text-left"
+                    >
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#8F2028] bg-[#2E4A62] text-xl shadow-inner">
                         🏮
                       </div>
-                      <div className="flex-1">
-                        <h4 className="font-serif text-base font-bold text-[#29231F]">
+                      <div className="min-w-0 flex-1">
+                        <h4 className="font-serif text-sm font-bold text-[#29231F]">
                           演练天地
                         </h4>
                         <p className="text-xs font-bold text-[#2E4A62]">
                           Training World
                         </p>
-                        <p className="text-[10px] text-[#29231F]/70">
-                          6 Signature Practice Games
+                        <p className="text-[10px] text-[#29231F]/70 tabular-nums">
+                          {twSummary.completedSignatureCount}/6 Complete · + Atelier
                         </p>
                       </div>
-                    </div>
-                  </button>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playChime('select', muted);
+                        onChangeView('training-world');
+                      }}
+                      className="mt-2.5 inline-flex w-full items-center justify-between rounded-lg border border-[#2E4A62]/30 bg-[#2E4A62]/8 px-2.5 py-1.5 text-[10px] font-bold text-[#2E4A62] transition-colors hover:bg-[#2E4A62] hover:text-[#F1E5CC]"
+                    >
+                      <span>View 7 Activities</span>
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
 
                   {/* 3. Final China Journey */}
                   <button
@@ -711,7 +1017,7 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                       onNavigate('adventure-gate');
                     }}
                     disabled={!examUnlocked}
-                    className={`w-full rounded-2xl border-2 p-4 text-left transition-all ${
+                    className={`w-full rounded-2xl border-2 p-3.5 text-left transition-all ${
                       route === 'adventure-gate'
                         ? 'border-[#8F2028] bg-white shadow-lg ring-4 ring-[#8F2028]/20'
                         : !examUnlocked
@@ -720,11 +1026,11 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#8F2028] bg-[#8F2028] text-2xl shadow-inner">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#8F2028] bg-[#8F2028] text-xl shadow-inner">
                         {examUnlocked ? '🐉' : '🔒'}
                       </div>
-                      <div className="flex-1">
-                        <h4 className="font-serif text-base font-bold text-[#29231F]">
+                      <div className="min-w-0 flex-1">
+                        <h4 className="font-serif text-sm font-bold text-[#29231F]">
                           冒险之门
                         </h4>
                         <p className="text-xs font-bold text-[#8F2028]">
@@ -741,7 +1047,7 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
             </div>
 
             {/* Bottom Footer Bar */}
-            <div className="relative z-10 flex shrink-0 items-center justify-between border-t-2 border-[#8F2028]/25 bg-[#E6D4B2]/80 px-4 py-3 backdrop-blur-sm">
+            <div className="relative z-10 flex shrink-0 items-center justify-between border-t-2 border-[#8F2028]/20 bg-[#E6D4B2]/80 px-3.5 py-2.5 backdrop-blur-sm">
               <button
                 type="button"
                 onClick={() => {
@@ -760,7 +1066,7 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                   playChime('select', muted);
                   onToggle();
                 }}
-                className="rounded-xl bg-[#8F2028] px-4 py-1.5 text-xs font-bold text-[#F1E5CC] shadow hover:bg-[#A92831] transition-transform hover:scale-105"
+                className="rounded-xl bg-[#8F2028] px-3.5 py-1.5 text-xs font-bold text-[#F1E5CC] shadow hover:bg-[#A92831] transition-transform hover:scale-105"
               >
                 Collapse
               </button>

@@ -8,8 +8,26 @@ import { AdventureGate } from './components/destinations/AdventureGate';
 import { AcademyTab, ChineseAcademy } from './components/destinations/ChineseAcademy';
 import { TrainingWorld } from './components/destinations/TrainingWorld';
 import { TreasureMapOverlay } from './components/adventure/TreasureMapOverlay';
-import { JourneySidebar } from './components/adventure/JourneySidebar';
-import { LessonId, AdventureState, AudioSettings, PracticeMistake, computeTotalPracticeStars, computeTotalExperiencePoints, loadMasteredVocab, loadAdventureState, recordPracticeMistake, saveAdventureState } from './data/adventureState';
+import { JourneySidebar, MapViewMode } from './components/adventure/JourneySidebar';
+import {
+  LessonId,
+  AdventureState,
+  AudioSettings,
+  PracticeMistake,
+  computeTotalPracticeStars,
+  computeTotalExperiencePoints,
+  loadMasteredVocab,
+  loadAdventureState,
+  recordPracticeMistake,
+  saveAdventureState,
+} from './data/adventureState';
+import { GameScoresMap, loadGameScores } from './data/games';
+import {
+  TRAINING_WORLD_STORAGE_KEY,
+  TrainingJourneyLocationId,
+  loadTrainingWorldState,
+} from './data/trainingWorldState';
+import { TrainingWorldSaveState } from './data/trainingWorldTypes';
 import { LessonZoneId } from './data/lessonWorlds';
 import {
   CITY_DESTINATIONS,
@@ -27,6 +45,7 @@ interface SavedCityState {
 }
 
 const STORAGE_KEY = 'zhongguo_zhilv_city_v2';
+const VOCAB_STORAGE_KEY = 'zhongguo_zhilv_mastered_vocab_v1';
 
 const DEFAULT_STATE: SavedCityState = {
   visitedDestinations: [],
@@ -73,14 +92,29 @@ export default function App() {
   const [currentLessonZone, setCurrentLessonZone] = useState<LessonZoneId>('intro');
   const [mapOverlayOpen, setMapOverlayOpen] = useState(false);
   const [journeySidebarOpen, setJourneySidebarOpen] = useState(false);
+  const [mapViewMode, setMapViewMode] = useState<MapViewMode>('realm');
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [totalStars, setTotalStars] = useState<number>(() => computeTotalPracticeStars());
-  const [totalXP, setTotalXP] = useState<number>(() =>
-    computeTotalExperiencePoints(loadAdventureState().completedZones, loadMasteredVocab())
+  const [masteredVocab, setMasteredVocab] = useState<string[]>(loadMasteredVocab);
+  const [scores, setScores] = useState<GameScoresMap>(loadGameScores);
+  const [trainingState, setTrainingState] = useState<TrainingWorldSaveState>(
+    loadTrainingWorldState
   );
+  const [trainingLaunchTarget, setTrainingLaunchTarget] = useState<{
+    activityId: TrainingJourneyLocationId;
+    nonce: number;
+  } | null>(null);
+  const [currentTrainingActivity, setCurrentTrainingActivity] =
+    useState<TrainingJourneyLocationId | null>(null);
   const [transitionTarget, setTransitionTarget] = useState<CityDestination | null>(null);
   const [doorPhase, setDoorPhase] = useState<DoorPhase>('idle');
   const timerRef = useRef<number | null>(null);
+
+  const totalStars = computeTotalPracticeStars(scores);
+  const totalXP = computeTotalExperiencePoints(
+    adventure.completedZones,
+    masteredVocab,
+    scores
+  );
 
   useEffect(() => {
     try {
@@ -94,6 +128,44 @@ export default function App() {
     saveAdventureState(adventure);
     syncAudioSettings(adventure.audioSettings);
   }, [adventure]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(VOCAB_STORAGE_KEY, JSON.stringify(masteredVocab));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [masteredVocab]);
+
+  useEffect(() => {
+    if (route === 'academy') {
+      if (currentAcademyLesson === 'lesson-5') {
+        setMapViewMode('lesson-5');
+      } else if (currentAcademyLesson === 'lesson-6') {
+        setMapViewMode('lesson-6');
+      } else {
+        setMapViewMode('academy');
+      }
+    } else if (route === 'training-world') {
+      setMapViewMode('training-world');
+    } else if (route !== 'entrance') {
+      setMapViewMode('realm');
+    }
+  }, [route, currentAcademyLesson]);
+
+  useEffect(() => {
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === VOCAB_STORAGE_KEY) {
+        setMasteredVocab(loadMasteredVocab());
+      } else if (e.key === TRAINING_WORLD_STORAGE_KEY) {
+        setTrainingState(loadTrainingWorldState());
+      } else if (!e.key || e.key.includes('score') || e.key.includes('game')) {
+        setScores(loadGameScores());
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -204,8 +276,46 @@ export default function App() {
     setAdventure((prev) => ({ ...prev, mistakes: [] }));
   };
 
+  const handleToggleMastered = (vocabId: string) => {
+    const next = masteredVocab.includes(vocabId)
+      ? masteredVocab.filter((id) => id !== vocabId)
+      : [...masteredVocab, vocabId];
+    setMasteredVocab(next);
+    // Auto-complete vocab zone once half of the lesson's words are mastered
+    if (vocabId.startsWith('l5-')) {
+      const l5Count = next.filter((id) => id.startsWith('l5-')).length;
+      if (l5Count >= 7) handleZoneComplete('lesson-5:vocab');
+    } else if (vocabId.startsWith('l6-')) {
+      const l6Count = next.filter((id) => id.startsWith('l6-')).length;
+      if (l6Count >= 8) handleZoneComplete('lesson-6:vocab');
+    }
+  };
+
+  const handleScoreSaved = () => {
+    setScores(loadGameScores());
+    setTrainingState(loadTrainingWorldState());
+  };
+
   const handleOpenProgress = () => {
+    setScores(loadGameScores());
+    setTrainingState(loadTrainingWorldState());
     setMapOverlayOpen(true);
+  };
+
+  const handleJumpTrainingActivity = (activityId: TrainingJourneyLocationId) => {
+    setTrainingState(loadTrainingWorldState());
+    setScores(loadGameScores());
+    setTrainingLaunchTarget({ activityId, nonce: Date.now() });
+    setCurrentTrainingActivity(activityId);
+    setMapViewMode('training-world');
+    if (route !== 'training-world') {
+      navigateWithTransition('training-world');
+    }
+  };
+
+  const handleTrainingActiveChange = (activityId: TrainingJourneyLocationId | null) => {
+    setCurrentTrainingActivity(activityId);
+    setTrainingState(loadTrainingWorldState());
   };
 
   const activeDestination: MainDestinationId | null =
@@ -244,6 +354,10 @@ export default function App() {
                 setCurrentAcademyLesson(null);
                 setCurrentLessonZone('intro');
                 setAcademyNavNonce((n) => n + 1);
+              } else if (id === 'training-world') {
+                setTrainingLaunchTarget(null);
+                setCurrentTrainingActivity(null);
+                setTrainingState(loadTrainingWorldState());
               }
               navigateWithTransition(id);
             }}
@@ -252,59 +366,73 @@ export default function App() {
             onToggleMute={handleToggleMute}
           />
 
-          {route === 'map' && (
-            <CityMap
-              onSelectDestination={(id) => {
-                if (id === 'academy') {
-                  setAcademyTab('lessons');
-                  setAcademyLessonTarget(null);
-                  setCurrentAcademyLesson(null);
-                  setCurrentLessonZone('intro');
-                  setAcademyNavNonce((n) => n + 1);
-                }
-                navigateWithTransition(id);
-              }}
-              visitedDestinations={state.visitedDestinations}
-            />
-          )}
+          <div
+            className={`transition-[padding] duration-300 ${
+              journeySidebarOpen ? 'md:pr-[320px] xl:pr-[340px]' : ''
+            }`}
+          >
+            {route === 'map' && (
+              <CityMap
+                onSelectDestination={(id) => {
+                  if (id === 'academy') {
+                    setAcademyTab('lessons');
+                    setAcademyLessonTarget(null);
+                    setCurrentAcademyLesson(null);
+                    setCurrentLessonZone('intro');
+                    setAcademyNavNonce((n) => n + 1);
+                  } else if (id === 'training-world') {
+                    setTrainingLaunchTarget(null);
+                    setCurrentTrainingActivity(null);
+                    setTrainingState(loadTrainingWorldState());
+                  }
+                  navigateWithTransition(id);
+                }}
+                visitedDestinations={state.visitedDestinations}
+              />
+            )}
 
-          {route === 'academy' && (
-            <ChineseAcademy
-              muted={effectiveMuted}
-              adventure={adventure}
-              initialTab={academyTab}
-              navigationNonce={academyNavNonce}
-              lessonJumpTarget={academyLessonTarget}
-              onActiveLessonChange={setCurrentAcademyLesson}
-              onActiveZoneChange={setCurrentLessonZone}
-              onReturnToCity={() => navigateWithTransition('map')}
-              onNavigateDestination={(id) => navigateWithTransition(id)}
-              onZoneComplete={handleZoneComplete}
-              onRecordMistake={handleRecordMistake}
-              onMarkMistakeReviewed={handleMarkMistakeReviewed}
-              onClearReviewedMistakes={handleClearReviewedMistakes}
-              onClearAllMistakes={handleClearAllMistakes}
-              onOpenSettings={() => setSettingsOpen(true)}
-              onScoreSaved={() => setTotalStars(computeTotalPracticeStars())}
-            />
-          )}
+            {route === 'academy' && (
+              <ChineseAcademy
+                muted={effectiveMuted}
+                adventure={adventure}
+                masteredVocab={masteredVocab}
+                onToggleMastered={handleToggleMastered}
+                initialTab={academyTab}
+                navigationNonce={academyNavNonce}
+                lessonJumpTarget={academyLessonTarget}
+                onActiveLessonChange={setCurrentAcademyLesson}
+                onActiveZoneChange={setCurrentLessonZone}
+                onReturnToCity={() => navigateWithTransition('map')}
+                onNavigateDestination={(id) => navigateWithTransition(id)}
+                onZoneComplete={handleZoneComplete}
+                onRecordMistake={handleRecordMistake}
+                onMarkMistakeReviewed={handleMarkMistakeReviewed}
+                onClearReviewedMistakes={handleClearReviewedMistakes}
+                onClearAllMistakes={handleClearAllMistakes}
+                onOpenSettings={() => setSettingsOpen(true)}
+                onScoreSaved={handleScoreSaved}
+              />
+            )}
 
-          {route === 'training-world' && (
-            <TrainingWorld
-              muted={effectiveMuted}
-              onReturnToCity={() => navigateWithTransition('map')}
-              onMistake={handleRecordMistake}
-              onScoreSaved={() => setTotalStars(computeTotalPracticeStars())}
-            />
-          )}
+            {route === 'training-world' && (
+              <TrainingWorld
+                muted={effectiveMuted}
+                onReturnToCity={() => navigateWithTransition('map')}
+                onMistake={handleRecordMistake}
+                onScoreSaved={handleScoreSaved}
+                launchTarget={trainingLaunchTarget}
+                onActiveActivityChange={handleTrainingActiveChange}
+              />
+            )}
 
-          {route === 'adventure-gate' && (
-            <AdventureGate
-              muted={effectiveMuted}
-              onReturnToCity={() => navigateWithTransition('map')}
-              onNavigateDestination={(id) => navigateWithTransition(id)}
-            />
-          )}
+            {route === 'adventure-gate' && (
+              <AdventureGate
+                muted={effectiveMuted}
+                onReturnToCity={() => navigateWithTransition('map')}
+                onNavigateDestination={(id) => navigateWithTransition(id)}
+              />
+            )}
+          </div>
 
           <TreasureMapOverlay
             isOpen={mapOverlayOpen}
@@ -312,8 +440,15 @@ export default function App() {
             route={route}
             activeLessonId={route === 'academy' ? currentAcademyLesson : null}
             activeLessonZone={currentLessonZone}
+            activeTrainingActivity={route === 'training-world' ? currentTrainingActivity : null}
+            activeView={mapViewMode}
+            onChangeView={setMapViewMode}
             adventure={adventure}
-            masteredVocab={[]}
+            masteredVocab={masteredVocab}
+            scores={scores}
+            trainingState={trainingState}
+            totalStars={totalStars}
+            totalXP={totalXP}
             muted={effectiveMuted}
             onNavigate={(nextRoute) => {
               if (nextRoute === 'academy') {
@@ -322,6 +457,10 @@ export default function App() {
                 setCurrentAcademyLesson(null);
                 setCurrentLessonZone('intro');
                 setAcademyNavNonce((n) => n + 1);
+              } else if (nextRoute === 'training-world') {
+                setTrainingLaunchTarget(null);
+                setCurrentTrainingActivity(null);
+                setTrainingState(loadTrainingWorldState());
               }
               navigateWithTransition(nextRoute);
               setMapOverlayOpen(false);
@@ -334,6 +473,10 @@ export default function App() {
               if (route !== 'academy') {
                 navigateWithTransition('academy');
               }
+              setMapOverlayOpen(false);
+            }}
+            onJumpTrainingActivity={(activityId) => {
+              handleJumpTrainingActivity(activityId);
               setMapOverlayOpen(false);
             }}
           />
@@ -344,8 +487,15 @@ export default function App() {
             route={route}
             activeLessonId={route === 'academy' ? currentAcademyLesson : null}
             activeLessonZone={currentLessonZone}
+            activeTrainingActivity={route === 'training-world' ? currentTrainingActivity : null}
+            activeView={mapViewMode}
+            onChangeView={setMapViewMode}
             adventure={adventure}
-            masteredVocab={[]}
+            masteredVocab={masteredVocab}
+            scores={scores}
+            trainingState={trainingState}
+            totalStars={totalStars}
+            totalXP={totalXP}
             muted={effectiveMuted}
             onNavigate={(nextRoute) => {
               if (nextRoute === 'academy') {
@@ -354,6 +504,10 @@ export default function App() {
                 setCurrentAcademyLesson(null);
                 setCurrentLessonZone('intro');
                 setAcademyNavNonce((n) => n + 1);
+              } else if (nextRoute === 'training-world') {
+                setTrainingLaunchTarget(null);
+                setCurrentTrainingActivity(null);
+                setTrainingState(loadTrainingWorldState());
               }
               navigateWithTransition(nextRoute);
             }}
@@ -366,7 +520,12 @@ export default function App() {
                 navigateWithTransition('academy');
               }
             }}
-            onOpenFullMap={() => setMapOverlayOpen(true)}
+            onJumpTrainingActivity={handleJumpTrainingActivity}
+            onOpenFullMap={() => {
+              setScores(loadGameScores());
+              setTrainingState(loadTrainingWorldState());
+              setMapOverlayOpen(true);
+            }}
           />
         </>
       )}

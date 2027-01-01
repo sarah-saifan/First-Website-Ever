@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -26,6 +26,7 @@ import {
 import { LESSON_WORLDS } from '../../data/lessonWorlds';
 import { TRAINING_WORLD_ASSETS } from '../../data/trainingWorldAssets';
 import {
+  TrainingJourneyLocationId,
   clearTrainingSession,
   getActivityBestStars,
   loadTrainingWorldState,
@@ -64,6 +65,8 @@ interface TrainingWorldProps {
   onReturnToCity: () => void;
   onMistake?: (mistake: Omit<PracticeMistake, 'id' | 'createdAt' | 'reviewed'>) => void;
   onScoreSaved?: () => void;
+  launchTarget?: { activityId: TrainingJourneyLocationId; nonce: number } | null;
+  onActiveActivityChange?: (activityId: TrainingJourneyLocationId | null) => void;
 }
 
 interface LandmarkConfig {
@@ -269,6 +272,8 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
   onReturnToCity,
   onMistake,
   onScoreSaved,
+  launchTarget = null,
+  onActiveActivityChange,
 }) => {
   const [twState, setTwState] = useState<TrainingWorldSaveState>(() => loadTrainingWorldState());
   const [classicScores, setClassicScores] = useState<GameScoresMap>(() => loadGameScores());
@@ -277,10 +282,38 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
   const [focusedLandmark, setFocusedLandmark] = useState<SignatureActivityId>('balloon');
   const [marketMode, setMarketMode] = useState<'match' | 'memory'>('match');
   const [puzzleMode, setPuzzleMode] = useState<'workshop' | 'classic'>('workshop');
+  const atelierSectionRef = useRef<HTMLDivElement | null>(null);
+  const lastLaunchNonceRef = useRef<number | null>(null);
 
   const scope = twState.lastScope;
   const difficulty = twState.lastDifficulty;
   const includeExtras = twState.includeOptionalExtras;
+
+  const toJourneyLocationId = (id: ActiveViewId | null): TrainingJourneyLocationId | null => {
+    if (!id) return null;
+    return WORLD_LANDMARKS.some((l) => l.id === id) ? (id as SignatureActivityId) : 'atelier';
+  };
+
+  useEffect(() => {
+    onActiveActivityChange?.(toJourneyLocationId(activeId));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeId]);
+
+  useEffect(() => {
+    if (!launchTarget || lastLaunchNonceRef.current === launchTarget.nonce) return;
+    lastLaunchNonceRef.current = launchTarget.nonce;
+    stopSpeech();
+    if (launchTarget.activityId === 'atelier') {
+      setActiveId(null);
+      window.setTimeout(() => {
+        atelierSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+      return;
+    }
+    setActiveId(launchTarget.activityId);
+    setFocusedLandmark(launchTarget.activityId);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [launchTarget]);
 
   const scopedLessons = useMemo(
     () => (scope === 'mixed' ? (['lesson-5', 'lesson-6'] as const) : ([scope] as const)),
@@ -1044,7 +1077,11 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
             )}
 
             {/* Supporting Practice Atelier — Consolidated Classic Games & Focused Benches (No Duplicates) */}
-            <div className="space-y-5 border-t border-[#D5A34A]/25 pt-8">
+            <div
+              id="supporting-practice-atelier"
+              ref={atelierSectionRef}
+              className="scroll-mt-20 space-y-5 border-t border-[#D5A34A]/25 pt-8"
+            >
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div className="space-y-1">
                   <h2 className="font-display text-xl font-semibold text-[#F1E5CC] md:text-2xl">

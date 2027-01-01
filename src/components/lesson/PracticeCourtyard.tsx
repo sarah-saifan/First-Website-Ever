@@ -216,7 +216,8 @@ export const PracticeCourtyard: React.FC<PracticeCourtyardProps> = ({
 
   const handleComplete = (kind: GameKind, score: number, maxScore: number) => {
     if (!isLessonGameScored(kind)) return;
-    setScores((prev) => saveGameScore(prev, gameKey(kind), score, maxScore));
+    const next = saveGameScore(scores, gameKey(kind), score, maxScore);
+    setScores(next);
     onScoreSaved?.();
   };
 

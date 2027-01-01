@@ -236,7 +236,7 @@ export function generateBalloonSet(
       ],
       correctId: 'c',
       hint: 'Sunday uses 日 (rì) or 天 (tiān).',
-      explanation: 'Chinese never says *星期七 — Sunday is always 星期日 (xīngqīrì) or 星期天 (xīngqītiān).',
+      explanation: 'Chinese never says *星期七 (xīngqī qī) — Sunday is always 星期日 (xīngqīrì) or 星期天 (xīngqītiān).',
     },
     {
       lessonId: 'lesson-5',
@@ -250,7 +250,7 @@ export function generateBalloonSet(
         { id: 'w3', zh: '下班了', pinyin: 'xiàbān le', en: 'off work' },
       ],
       correctId: 'c',
-      hint: 'Dates act as nominal predicates directly after 今天.',
+      hint: 'Dates act as nominal predicates directly after 今天 (jīntiān).',
       explanation: 'Today + date needs no 是 (shì): 今天八号 (Jīntiān bā hào).',
     },
     {
@@ -265,7 +265,7 @@ export function generateBalloonSet(
         { id: 'w3', zh: '什么', pinyin: 'shénme', en: 'what (thing)' },
       ],
       correctId: 'c',
-      hint: 'Multi-digit numbers do not use 几.',
+      hint: 'Multi-digit numbers do not use 几 (jǐ).',
       explanation: 'Use 多少 (duōshao) to ask for phone numbers and long numbers.',
     },
     {
@@ -338,7 +338,7 @@ export function generateBalloonSet(
         { id: 'w3', zh: '陈天中', pinyin: 'Chén Tiānzhōng', en: 'Chen Tianzhong' },
       ],
       correctId: 'c',
-      hint: 'Look at the speaker name before 想吃米饭.',
+      hint: 'Look at the speaker name before 想吃米饭 (xiǎng chī mǐfàn).',
       explanation: 'In Lesson 6 Text 3, 刘小明 (Liú Xiǎomíng) prefers 米饭 (mǐfàn, cooked rice).',
     },
     {
@@ -490,8 +490,10 @@ export function generateBalloonSet(
         })),
         correctOptionId: word.id,
         explanation: `${word.zh} (${word.pinyin}) means “${word.en}”.`,
-        hint: word.exampleZh
-          ? `Example clue: ${word.exampleEn ?? word.exampleZh}`
+        hint: word.exampleEn
+          ? `Example clue: ${word.exampleEn}`
+          : word.exampleZh && word.examplePinyin
+          ? `Example clue: ${word.exampleZh} (${word.examplePinyin})`
           : `Focus on the core ${word.lessonId === 'lesson-5' ? 'Lesson 5' : 'Lesson 6'} topic.`,
       });
     }
