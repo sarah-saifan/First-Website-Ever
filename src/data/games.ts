@@ -1,166 +1,46 @@
 import type { VocabItem } from './curriculum';
+import {
+  GAME_SCORES_KEY,
+  GameScoreEntry,
+  GameScoresMap,
+  GameKind,
+  LANTERN_SQUARE_PAVILION_COUNT,
+  LANTERN_SQUARE_SCORE_KEYS,
+  LESSON_GAME_REGISTRY,
+  LessonGameRegistryEntry,
+  MAX_LANTERN_SQUARE_STARS,
+  MAX_LESSON_PRACTICE_STARS,
+  MAX_TOTAL_PRACTICE_STARS,
+  PRACTICE_ONLY_LESSON_GAME_KINDS,
+  SCORED_LESSON_GAMES_COUNT,
+  SCORED_LESSON_GAME_KINDS,
+  TOTAL_LESSON_GAMES_COUNT,
+  computeStars,
+  isLessonGameScored,
+  isValidScoredGameKey,
+  loadGameScores,
+  saveGameScore,
+} from './gameRegistry';
 
-export type GameKind =
-  | 'explore'
-  | 'sentence-builder'
-  | 'listening'
-  | 'memory'
-  | 'roleplay'
-  | 'timed'
-  | 'missions'
-  | 'word-match';
-
-export interface LessonGameRegistryEntry {
-  id: GameKind;
-  scored: boolean;
-  practiceOnly: boolean;
-  availablePerLesson: boolean;
-  availableInSquare: boolean;
-  maxStars: number;
-}
-
-/**
- * Shared canonical registry for all 8 mini-games across Lesson 5 and Lesson 6.
- * All 8 mini-games are scored (max 3 stars each; Roleplay also offers Study and Voice Self-Practice modes).
- */
-export const LESSON_GAME_REGISTRY: readonly LessonGameRegistryEntry[] = [
-  {
-    id: 'explore',
-    scored: true,
-    practiceOnly: false,
-    availablePerLesson: true,
-    availableInSquare: false,
-    maxStars: 3,
-  },
-  {
-    id: 'sentence-builder',
-    scored: true,
-    practiceOnly: false,
-    availablePerLesson: true,
-    availableInSquare: true,
-    maxStars: 3,
-  },
-  {
-    id: 'listening',
-    scored: true,
-    practiceOnly: false,
-    availablePerLesson: true,
-    availableInSquare: true,
-    maxStars: 3,
-  },
-  {
-    id: 'memory',
-    scored: true,
-    practiceOnly: false,
-    availablePerLesson: true,
-    availableInSquare: true,
-    maxStars: 3,
-  },
-  {
-    id: 'roleplay',
-    scored: true,
-    practiceOnly: false,
-    availablePerLesson: true,
-    availableInSquare: false,
-    maxStars: 3,
-  },
-  {
-    id: 'timed',
-    scored: true,
-    practiceOnly: false,
-    availablePerLesson: true,
-    availableInSquare: false,
-    maxStars: 3,
-  },
-  {
-    id: 'missions',
-    scored: true,
-    practiceOnly: false,
-    availablePerLesson: true,
-    availableInSquare: false,
-    maxStars: 3,
-  },
-  {
-    id: 'word-match',
-    scored: true,
-    practiceOnly: false,
-    availablePerLesson: true,
-    availableInSquare: true,
-    maxStars: 3,
-  },
-] as const;
-
-export const SCORED_LESSON_GAME_KINDS: readonly GameKind[] = LESSON_GAME_REGISTRY.filter(
-  (g) => g.scored && g.availablePerLesson
-).map((g) => g.id);
-
-export const PRACTICE_ONLY_LESSON_GAME_KINDS: readonly GameKind[] =
-  LESSON_GAME_REGISTRY.filter((g) => g.practiceOnly && g.availablePerLesson).map(
-    (g) => g.id
-  );
-
-export const TOTAL_LESSON_GAMES_COUNT = LESSON_GAME_REGISTRY.filter(
-  (g) => g.availablePerLesson
-).length;
-
-export const SCORED_LESSON_GAMES_COUNT = SCORED_LESSON_GAME_KINDS.length;
-
-export const MAX_LESSON_PRACTICE_STARS = LESSON_GAME_REGISTRY.reduce(
-  (sum, g) => sum + (g.scored && g.availablePerLesson ? g.maxStars : 0),
-  0
-);
-
-export const LANTERN_SQUARE_SCORE_KEYS = {
-  lanternListening: 'square:lantern-listening',
-  sentenceCourtyard: 'square:sentence-courtyard',
-  marketMatch: 'square:market-match:match',
-  marketMemory: 'square:market-match:memory',
-} as const;
-
-export const LANTERN_SQUARE_PAVILION_COUNT = 3;
-export const MAX_LANTERN_SQUARE_STARS = LANTERN_SQUARE_PAVILION_COUNT * 3;
-export const MAX_TOTAL_PRACTICE_STARS =
-  MAX_LESSON_PRACTICE_STARS * 2 + MAX_LANTERN_SQUARE_STARS;
-
-export function isLessonGameScored(kind: GameKind): boolean {
-  return Boolean(LESSON_GAME_REGISTRY.find((g) => g.id === kind)?.scored);
-}
-
-export function isValidScoredGameKey(gameKey: string): boolean {
-  if (
-    gameKey === LANTERN_SQUARE_SCORE_KEYS.lanternListening ||
-    gameKey === LANTERN_SQUARE_SCORE_KEYS.sentenceCourtyard ||
-    gameKey === LANTERN_SQUARE_SCORE_KEYS.marketMatch ||
-    gameKey === LANTERN_SQUARE_SCORE_KEYS.marketMemory
-  ) {
-    return true;
-  }
-  const [lessonPart, kindPart] = gameKey.split(':');
-  return (
-    (lessonPart === 'lesson-5' || lessonPart === 'lesson-6') &&
-    SCORED_LESSON_GAME_KINDS.includes(kindPart as GameKind)
-  );
-}
-
-export interface GameScoreEntry {
-  bestScore: number;
-  maxScore: number;
-  stars: number; // 0..3
-  completedAt: string;
-}
-
-export type GameScoresMap = Record<string, GameScoreEntry>;
-
-export const GAME_SCORES_KEY = 'zhongguo_zhilv_game_scores_v1';
-
-export function computeStars(score: number, maxScore: number): number {
-  if (maxScore <= 0) return 0;
-  const ratio = score / maxScore;
-  if (ratio >= 0.9) return 3;
-  if (ratio >= 0.65) return 2;
-  if (ratio > 0) return 1;
-  return 0;
-}
+export {
+  GAME_SCORES_KEY,
+  LANTERN_SQUARE_PAVILION_COUNT,
+  LANTERN_SQUARE_SCORE_KEYS,
+  LESSON_GAME_REGISTRY,
+  MAX_LANTERN_SQUARE_STARS,
+  MAX_LESSON_PRACTICE_STARS,
+  MAX_TOTAL_PRACTICE_STARS,
+  PRACTICE_ONLY_LESSON_GAME_KINDS,
+  SCORED_LESSON_GAMES_COUNT,
+  SCORED_LESSON_GAME_KINDS,
+  TOTAL_LESSON_GAMES_COUNT,
+  computeStars,
+  isLessonGameScored,
+  isValidScoredGameKey,
+  loadGameScores,
+  saveGameScore,
+};
+export type { GameKind, GameScoreEntry, GameScoresMap, LessonGameRegistryEntry };
 
 export function shuffleArray<T>(items: readonly T[]): T[] {
   const copy = [...items];
@@ -739,92 +619,13 @@ export function computeWordMatchScore(
   return Math.max(0, Math.min(WORD_MATCH_MAX_SCORE, raw));
 }
 
-export function loadGameScores(): GameScoresMap {
-  if (typeof window === 'undefined') return {};
-  try {
-    const raw = window.localStorage.getItem(GAME_SCORES_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, Partial<GameScoreEntry>>;
-    if (!parsed || typeof parsed !== 'object') return {};
-    const clean: GameScoresMap = {};
-    for (const [key, entry] of Object.entries(parsed)) {
-      if (
-        isValidScoredGameKey(key) &&
-        entry &&
-        typeof entry.bestScore === 'number' &&
-        typeof entry.maxScore === 'number' &&
-        entry.maxScore > 0
-      ) {
-        const clamped = Math.max(0, Math.min(entry.maxScore, entry.bestScore));
-        clean[key] = {
-          bestScore: clamped,
-          maxScore: entry.maxScore,
-          stars:
-            typeof entry.stars === 'number'
-              ? Math.max(0, Math.min(3, entry.stars))
-              : computeStars(clamped, entry.maxScore),
-          completedAt:
-            typeof entry.completedAt === 'string'
-              ? entry.completedAt
-              : new Date().toISOString(),
-        };
-      }
-    }
-    return clean;
-  } catch {
-    return {};
-  }
-}
-
-export function saveGameScore(
-  scores: GameScoresMap,
-  gameKey: string,
-  score: number,
-  maxScore: number
-): GameScoresMap {
-  if (
-    !isValidScoredGameKey(gameKey) ||
-    !Number.isFinite(score) ||
-    !Number.isFinite(maxScore) ||
-    maxScore <= 0
-  ) {
-    return scores;
-  }
-
-  const clampedScore = Math.max(0, Math.min(maxScore, score));
-  const stars = computeStars(clampedScore, maxScore);
-  const existing = scores[gameKey];
-  const existingRatio =
-    existing && existing.maxScore > 0 ? existing.bestScore / existing.maxScore : -1;
-  const nextRatio = clampedScore / maxScore;
-
-  const keepExisting =
-    Boolean(existing) &&
-    (existing!.stars > stars ||
-      (existing!.stars === stars && existingRatio >= nextRatio));
-
-  const nextEntry: GameScoreEntry = keepExisting
-    ? existing!
-    : {
-        bestScore: clampedScore,
-        maxScore,
-        stars,
-        completedAt: new Date().toISOString(),
-      };
-  const next = { ...scores, [gameKey]: nextEntry };
-  try {
-    window.localStorage.setItem(GAME_SCORES_KEY, JSON.stringify(next));
-  } catch {
-    // Ignore storage quota errors
-  }
-  return next;
-}
+// Game score persistence lives in ./gameRegistry and is re-exported above.
 
 export const REALISTIC_ASSETS = {
-  kitchenInterior: '/src/assets/images/realistic_kitchen_interior_1798735478228.jpg',
-  supermarketInterior: '/src/assets/images/realistic_supermarket_interior_1798735480091.jpg',
-  lanternSquareDusk: '/src/assets/images/realistic_lantern_square_dusk_1798735480467.jpg',
-  calendarVeranda: '/src/assets/images/realistic_courtyard_calendar_detail_1798735480820.jpg',
+  kitchenInterior: '/src/assets/images/realistic_kitchen_interior_1798735478228.webp',
+  supermarketInterior: '/src/assets/images/realistic_supermarket_interior_1798735480091.webp',
+  lanternSquareDusk: '/src/assets/images/realistic_lantern_square_dusk_1798735480467.webp',
+  calendarVeranda: '/src/assets/images/realistic_courtyard_calendar_detail_1798735480820.webp',
 } as const;
 
 export interface SentenceWord {
@@ -1601,7 +1402,7 @@ export const LESSON_MISSIONS: Record<'lesson-5' | 'lesson-6', MissionStep[]> = {
       locationZh: '街边路口',
       locationPinyin: 'Jiēbiān lùkǒu',
       locationEn: 'Street Corner & Taxi Stop',
-      bgImage: '/src/assets/images/lesson6_shopping_street_1798734760832.jpg',
+      bgImage: '/src/assets/images/lesson6_shopping_street_1798734760832.webp',
       mechanic: 'conversation-reply',
       speakerKey: 'a',
       situationEn: 'At the lantern-lit street corner, Li Min asks about your destination for tomorrow.',
@@ -1735,7 +1536,7 @@ export const EXPLORE_SCENES: Record<'lesson-5' | 'lesson-6', ExploreScene[]> = {
       titleZh: '午后静院',
       titlePinyin: 'Wǔhòu jìngyuàn',
       titleEn: 'Afternoon Courtyard',
-      bgImage: '/src/assets/images/lesson5_courtyard_day_1798734761288.jpg',
+      bgImage: '/src/assets/images/lesson5_courtyard_day_1798734761288.webp',
       missionZh: '在阳光静院里找出今天、星期和休息的线索',
       missionPinyin: 'Zài yángguāng jìngyuàn lǐ zhǎochū jīntiān, xīngqī hé xiūxi de xiànsuǒ',
       missionEn: 'Explore the sunlit courtyard to discover words for today, weekdays, rest, and learned skills.',
@@ -2129,7 +1930,7 @@ export const EXPLORE_SCENES: Record<'lesson-5' | 'lesson-6', ExploreScene[]> = {
       titleZh: '华灯夜市',
       titlePinyin: 'Huádēng yèshì',
       titleEn: 'Lantern Shopping Street',
-      bgImage: '/src/assets/images/lesson6_shopping_street_1798734760832.jpg',
+      bgImage: '/src/assets/images/lesson6_shopping_street_1798734760832.webp',
       missionZh: '漫步华灯夜市，找出晚饭、方向和明天的计划',
       missionPinyin: 'Mànbù huádēng yèshì, zhǎochū wǎnfàn, fāngxiàng hé míngtiān de jìhuà',
       missionEn: 'Walk the glowing evening street to uncover dinner, movement, direction, and tomorrow’s plans.',

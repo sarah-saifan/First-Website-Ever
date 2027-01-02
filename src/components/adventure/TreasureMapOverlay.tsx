@@ -599,7 +599,7 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
                     <div className="mb-2 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider">
                       <span className="text-[#8F5B1F]">Jump to Stage</span>
                       <span className={l5Complete ? 'text-[#2D6A4F]' : 'text-[#8F2028]'}>
-                        {l5Summary.completedCount}/4 Complete
+                        {l5Summary.completedCount}/{l5Summary.totalCorePavilions} Complete
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -698,7 +698,7 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
                     <div className="mb-2 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider">
                       <span className="text-[#8F5B1F]">Jump to Stage</span>
                       <span className={l6Complete ? 'text-[#2D6A4F]' : 'text-[#8F2028]'}>
-                        {l6Summary.completedCount}/4 Complete
+                        {l6Summary.completedCount}/{l6Summary.totalCorePavilions} Complete
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -707,6 +707,7 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
                           { id: 'vocab', icon: '📖', label: 'Vocabulary', done: l6Summary.vocabDone },
                           { id: 'dialogue', icon: '💬', label: 'Dialogues', done: l6Summary.dialogueDone },
                           { id: 'grammar', icon: '📐', label: 'Grammar', done: l6Summary.grammarDone },
+                          { id: 'story-3d', icon: '🧊', label: '3D Experience', done: Boolean(l6Summary.story3dDone) },
                           { id: 'practice', icon: '🎯', label: 'Practice', done: l6Summary.practiceDone },
                         ] as const
                       ).map((stage) => (
@@ -1105,6 +1106,23 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
                 done: summary.grammarDone,
                 meta: 'Sentence Patterns',
               },
+              ...(activeView === 'lesson-6'
+                ? [
+                    {
+                      id: 'story-3d' as const,
+                      zh: '立体街景',
+                      en: '3D Experience',
+                      icon: '🧊',
+                      bgClass: 'bg-[#3B3F8A]',
+                      textClass: 'text-[#3B3F8A]',
+                      ctaBgClass: 'bg-[#3B3F8A]/15',
+                      ctaHoverClass: 'group-hover:bg-[#3B3F8A] group-hover:text-[#F1E5CC]',
+                      ctaLabel: 'Enter 3D Street',
+                      done: Boolean(summary.story3dDone),
+                      meta: 'Interactive 3D Chapter',
+                    },
+                  ]
+                : []),
               {
                 id: 'practice',
                 zh: '练习',
@@ -1121,7 +1139,7 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
             ];
 
             return (
-              <div className="mx-auto max-w-4xl space-y-6">
+              <div className="mx-auto max-w-5xl space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2.5">
@@ -1136,7 +1154,7 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
                         }`}
                       >
                         {summary.isComplete && <Check className="h-3 w-3 stroke-[3]" />}
-                        <span>{summary.completedCount}/4 Complete</span>
+                        <span>{summary.completedCount}/{summary.totalCorePavilions} Complete</span>
                       </span>
                     </div>
                     <p className="text-xs font-bold text-[#8F5B1F]">
@@ -1166,8 +1184,12 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
                   </div>
                 </div>
 
-                {/* 4 Big Illustrated Stage Cards — Always Visible */}
-                <div className="grid gap-4 pt-5 sm:grid-cols-2 lg:grid-cols-4">
+                {/* Sequential Illustrated Stage Cards — Always Visible */}
+                <div
+                  className={`grid gap-4 pt-5 sm:grid-cols-2 ${
+                    stageCards.length === 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
+                  }`}
+                >
                   {stageCards.map((stage) => {
                     const isCurrent =
                       activeLessonId === activeView && activeLessonZone === stage.id;

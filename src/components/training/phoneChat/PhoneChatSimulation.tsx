@@ -13,7 +13,7 @@ import {
   Volume2,
   Wifi,
 } from 'lucide-react';
-import travelerAvatarUrl from '../../../assets/images/char_traveler_avatar_1798739049156.jpg';
+import travelerAvatarUrl from '../../../assets/images/char_traveler_avatar_1798739049156.webp';
 import { TRAINING_WORLD_ASSETS } from '../../../data/trainingWorldAssets';
 import {
   buildChatTurnTarget,

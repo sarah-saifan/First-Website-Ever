@@ -9,7 +9,8 @@ import {
   TOTAL_LESSON_GAMES_COUNT,
   computeStars,
   loadGameScores,
-} from './games';
+} from './gameRegistry';
+import { loadL6StoryState } from './storyState';
 
 export type LessonId = 'lesson-5' | 'lesson-6';
 
@@ -263,6 +264,7 @@ export interface LessonCompletionSummary {
   vocabDone: boolean;
   dialogueDone: boolean;
   grammarDone: boolean;
+  story3dDone?: boolean;
   practiceDone: boolean;
   completedCount: number;
   totalCorePavilions: number;
@@ -392,12 +394,19 @@ export function getLessonCompletionSummary(
     completedZones.includes(`${lessonId}:vocab`) || vocabMastered >= vocabRequired;
   const dialogueDone = completedZones.includes(`${lessonId}:dialogue`);
   const grammarDone = completedZones.includes(`${lessonId}:grammar`);
+  const isLesson6 = lessonId === 'lesson-6';
+  const story3dDone = isLesson6
+    ? completedZones.includes('lesson-6:story-3d') ||
+      loadL6StoryState().flags.completedDinner
+    : undefined;
   const gameStats = countLessonGameStars(lessonId, map);
   const practiceDone = gameStats.gamesWithStars >= 2;
 
-  const completedCount = [vocabDone, dialogueDone, grammarDone, practiceDone].filter(
-    Boolean
-  ).length;
+  const coreFlags = isLesson6
+    ? [vocabDone, dialogueDone, grammarDone, Boolean(story3dDone), practiceDone]
+    : [vocabDone, dialogueDone, grammarDone, practiceDone];
+  const totalCorePavilions = coreFlags.length;
+  const completedCount = coreFlags.filter(Boolean).length;
 
   return {
     vocabMastered,
@@ -406,10 +415,11 @@ export function getLessonCompletionSummary(
     vocabDone,
     dialogueDone,
     grammarDone,
+    story3dDone,
     practiceDone,
     completedCount,
-    totalCorePavilions: 4,
-    isComplete: completedCount === 4,
+    totalCorePavilions,
+    isComplete: completedCount === totalCorePavilions,
     gameStats,
   };
 }

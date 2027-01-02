@@ -657,7 +657,7 @@ export const SentenceBuilderGame: React.FC<SentenceBuilderGameProps> = ({
 
             return (
               <div className="grid gap-5 md:grid-cols-[1.4fr_1fr]">
-                <div className="silk-surface border border-[#D5A34A]/55 p-5 space-y-4">
+                <div className="rounded-3xl border border-[#D5A34A]/55 bg-[#FAF4E8] p-5 shadow-md space-y-4">
                   <div className="space-y-1.5">
                     <p className="text-[11px] font-semibold tracking-[0.16em] text-[#8F2028] uppercase">
                       How to Play
@@ -668,7 +668,7 @@ export const SentenceBuilderGame: React.FC<SentenceBuilderGameProps> = ({
                   </div>
 
                   {/* Canonical Visual Example */}
-                  <div className="border border-[#D5A34A]/45 bg-white/75 p-4 space-y-3">
+                  <div className="rounded-2xl border border-[#D5A34A]/45 bg-white/85 p-4 space-y-3">
                     <p className="text-[10px] font-semibold tracking-[0.14em] text-[#8F5B1F] uppercase">
                       Example · “{demoMeaning}”
                     </p>
@@ -680,7 +680,7 @@ export const SentenceBuilderGame: React.FC<SentenceBuilderGameProps> = ({
                       {shuffledDemo.map((tile) => (
                         <span
                           key={tile.zh}
-                          className="border border-[#29231F]/20 bg-[#F1E5CC] px-2.5 py-1 text-center"
+                          className="rounded-xl border border-[#29231F]/20 bg-[#F1E5CC] px-2.5 py-1 text-center"
                         >
                           <ChineseText
                             zh={tile.zh}
@@ -700,7 +700,7 @@ export const SentenceBuilderGame: React.FC<SentenceBuilderGameProps> = ({
                       {orderedDemo.map((tile, idx) => (
                         <span
                           key={tile.zh}
-                          className="inline-flex items-center gap-1.5 border border-[#182D2B]/40 bg-[#182D2B] px-2.5 py-1"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#182D2B]/40 bg-[#182D2B] px-2.5 py-1"
                         >
                           <span className="text-[9px] font-semibold text-[#E5C17B] tabular-nums">
                             {idx + 1}
@@ -728,7 +728,7 @@ export const SentenceBuilderGame: React.FC<SentenceBuilderGameProps> = ({
                   </p>
                 </div>
 
-                <div className="flex flex-col justify-between border border-[#D5A34A]/45 bg-[#182D2B]/80 p-5 space-y-4">
+                <div className="flex flex-col justify-between rounded-3xl border border-[#D5A34A]/50 bg-[#182D2B]/90 p-5 space-y-4">
                   <div className="space-y-2">
                     <p className="text-[11px] font-semibold tracking-[0.16em] text-[#E5C17B] uppercase">
                       Selected Mode: {mode === 'challenge' ? 'Challenge' : 'Study'}
@@ -746,10 +746,10 @@ export const SentenceBuilderGame: React.FC<SentenceBuilderGameProps> = ({
                       playChime('enter', muted);
                       setHasStarted(true);
                     }}
-                    className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 bg-[#8F2028] px-6 py-3 text-xs font-semibold tracking-[0.14em] text-[#F1E5CC] uppercase shadow-sm transition-colors hover:bg-[#A92831]"
+                    className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#E5C17B] bg-[#8F2028] px-6 py-3 text-xs font-bold tracking-[0.06em] text-[#FAF4E8] shadow-md transition-transform hover:scale-[1.01] hover:bg-[#A92831]"
                   >
                     <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                    <span>Start Building · Plaque 1</span>
+                    <span>Start Building</span>
                   </button>
                 </div>
               </div>
@@ -1020,7 +1020,7 @@ export const SentenceBuilderGame: React.FC<SentenceBuilderGameProps> = ({
           </div>
 
           {checked !== null && (
-            <div className="silk-surface flex flex-col justify-between gap-4 border border-[#D5A34A] p-5 md:flex-row md:items-center">
+            <div className="flex flex-col justify-between gap-4 rounded-3xl border border-[#D5A34A] bg-[#FAF4E8] p-5 shadow-md md:flex-row md:items-center">
               <div className="min-w-0 flex-1 space-y-3">
                 <p
                   className={`text-sm font-semibold ${
@@ -1078,7 +1078,7 @@ export const SentenceBuilderGame: React.FC<SentenceBuilderGameProps> = ({
           )}
         </div>
       ) : (
-        <div className="silk-surface flex flex-col items-center space-y-6 px-6 py-10 text-center">
+        <div className="flex flex-col items-center space-y-6 rounded-3xl border border-[#D5A34A]/55 bg-[#FAF4E8] px-6 py-10 text-center shadow-lg">
           <div className="animate-seal-stamp flex h-16 w-16 items-center justify-center border-2 border-[#8F2028] bg-[#8F2028] text-[#F1E5CC]">
             <ChineseText
               zh="成"

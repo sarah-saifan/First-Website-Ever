@@ -9,7 +9,7 @@ import {
   Sparkles,
   Volume2,
 } from 'lucide-react';
-import puzzleWorkshopHero from '../../../assets/images/puzzle_workshop_hero_1798844632505.jpg';
+import puzzleWorkshopHero from '../../../assets/images/puzzle_workshop_hero_1798844632505.webp';
 import { generatePuzzleMasterSet } from '../../../data/trainingWorldContent';
 import {
   PuzzleChunk,

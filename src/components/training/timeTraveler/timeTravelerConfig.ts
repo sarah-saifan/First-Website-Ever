@@ -1,7 +1,7 @@
-import timeStationHero from '../../../assets/images/time_station_hero_1798842372886.jpg';
-import timeEraPast from '../../../assets/images/time_era_past_1798842372916.jpg';
-import timeEraPresent from '../../../assets/images/time_era_present_1798842371885.jpg';
-import timeEraFuture from '../../../assets/images/time_era_future_1798842373254.jpg';
+import timeStationHero from '../../../assets/images/time_station_hero_1798842372886.webp';
+import timeEraPast from '../../../assets/images/time_era_past_1798842372916.webp';
+import timeEraPresent from '../../../assets/images/time_era_present_1798842371885.webp';
+import timeEraFuture from '../../../assets/images/time_era_future_1798842373254.webp';
 import { TimeEraId, TimeEraTask } from '../../../data/trainingWorldTypes';
 
 export const TIME_STATION_HERO = timeStationHero;

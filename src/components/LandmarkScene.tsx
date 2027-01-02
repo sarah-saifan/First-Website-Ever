@@ -74,6 +74,7 @@ export const LandmarkScene: React.FC<LandmarkSceneProps> = ({
   const isQuestionCorrect =
     selectedOptionId !== null &&
     currentQuestion &&
+    Boolean(currentQuestion.correctOptionId) &&
     selectedOptionId === currentQuestion.correctOptionId;
 
   const handleSelectChoice = (idx: number) => {
@@ -102,7 +103,7 @@ export const LandmarkScene: React.FC<LandmarkSceneProps> = ({
   const handleAnswerTrial = (optionId: string) => {
     if (selectedOptionId !== null || !currentQuestion) return;
     setSelectedOptionId(optionId);
-    const ok = optionId === currentQuestion.correctOptionId;
+    const ok = Boolean(currentQuestion.correctOptionId) && optionId === currentQuestion.correctOptionId;
     if (ok) setScore((s) => s + 1);
     playChime(ok ? 'correct' : 'wrong', muted);
   };
@@ -714,7 +715,9 @@ export const LandmarkScene: React.FC<LandmarkSceneProps> = ({
                   <div className="grid gap-3 md:grid-cols-3">
                     {currentQuestion.options.map((opt) => {
                       const picked = selectedOptionId === opt.id;
-                      const isCorrect = opt.id === currentQuestion.correctOptionId;
+                      const isCorrect =
+                        Boolean(currentQuestion.correctOptionId) &&
+                        opt.id === currentQuestion.correctOptionId;
                       const revealed = selectedOptionId !== null;
                       const isDarkBg = revealed && isCorrect;
 
@@ -765,7 +768,9 @@ export const LandmarkScene: React.FC<LandmarkSceneProps> = ({
                         >
                           {isQuestionCorrect ? 'Correct —' : 'Not quite —'}
                         </span>
-                        <AnnotatedProse text={currentQuestion.explanation} tone="dark" />
+                        {currentQuestion.explanation && (
+                          <AnnotatedProse text={currentQuestion.explanation} tone="dark" />
+                        )}
                       </p>
 
                       <button

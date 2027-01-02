@@ -952,7 +952,7 @@ export const WordMatchingGame: React.FC<WordMatchingGameProps> = ({
             return (
               <div className="grid gap-4 md:grid-cols-[1.35fr_1fr]">
                 {/* Objective, Visual Example & Round Overview */}
-                <div className="border border-[#D5A34A]/45 bg-white/75 p-5 space-y-4">
+                <div className="rounded-3xl border border-[#D5A34A]/45 bg-white/85 p-5 shadow-sm space-y-4">
                   <div className="space-y-1.5">
                     <p className="text-[11px] font-semibold tracking-[0.16em] text-[#8F2028] uppercase">
                       How to Play
@@ -964,12 +964,12 @@ export const WordMatchingGame: React.FC<WordMatchingGameProps> = ({
 
                   {/* Canonical Visual Example */}
                   {exampleItem && (
-                    <div className="border border-[#D5A34A]/40 bg-[#F1E5CC]/55 p-3.5 space-y-2">
+                    <div className="rounded-2xl border border-[#D5A34A]/40 bg-[#F1E5CC]/55 p-3.5 space-y-2">
                       <p className="text-[10px] font-semibold tracking-[0.14em] text-[#8F5B1F] uppercase">
                         Example
                       </p>
                       <div className="grid grid-cols-[1fr_44px_1fr] items-center gap-2">
-                        <div className="border border-[#182D2B]/35 bg-white px-3 py-2 text-center">
+                        <div className="rounded-xl border border-[#182D2B]/30 bg-white px-3 py-2 text-center shadow-sm">
                           <ChineseText
                             zh={exampleItem.hanzi}
                             pinyin={exampleItem.pinyin}
@@ -982,7 +982,7 @@ export const WordMatchingGame: React.FC<WordMatchingGameProps> = ({
                           <span className="h-0.5 w-full bg-[#8F2028]" />
                           <ArrowRight className="h-4 w-4 shrink-0 text-[#8F2028]" />
                         </div>
-                        <div className="flex items-center gap-2 border border-[#182D2B]/35 bg-white px-3 py-2">
+                        <div className="flex items-center gap-2 rounded-xl border border-[#182D2B]/30 bg-white px-3 py-2 shadow-sm">
                           <VocabIllustration id={exampleItem.id} accent={accent} size="sm" />
                           <span className="text-xs font-semibold text-[#29231F]">
                             {exampleItem.english}
@@ -1008,7 +1008,7 @@ export const WordMatchingGame: React.FC<WordMatchingGameProps> = ({
                 </div>
 
                 {/* Active Mode Card */}
-                <div className="flex flex-col justify-between border border-[#182D2B]/25 bg-[#F1E5CC]/70 p-5 space-y-4">
+                <div className="flex flex-col justify-between rounded-3xl border border-[#182D2B]/25 bg-[#F1E5CC]/80 p-5 shadow-sm space-y-4">
                   <div className="space-y-2">
                     <p className="text-[11px] font-semibold tracking-[0.16em] text-[#182D2B] uppercase">
                       Selected Mode: {mode === 'challenge' ? 'Challenge' : 'Study'}
@@ -1030,7 +1030,7 @@ export const WordMatchingGame: React.FC<WordMatchingGameProps> = ({
                       playChime('enter', muted);
                       setHasStarted(true);
                     }}
-                    className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 bg-[#8F2028] px-6 py-3 text-xs font-semibold tracking-[0.14em] text-[#F1E5CC] uppercase shadow-sm transition-colors hover:bg-[#A92831]"
+                    className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#E5C17B] bg-[#8F2028] px-6 py-3 text-xs font-bold tracking-[0.06em] text-[#FAF4E8] shadow-md transition-transform hover:scale-[1.01] hover:bg-[#A92831]"
                   >
                     <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                     <span>Start Matching · Round 1</span>

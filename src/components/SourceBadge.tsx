@@ -43,9 +43,9 @@ export const SourceBadge: React.FC<SourceBadgeProps> = ({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 border px-2 py-0.5 text-[10px] font-semibold tracking-[0.08em] uppercase ${styles[kind][tone]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${styles[kind][tone]} ${className}`}
     >
-      <Icon className="h-3 w-3 shrink-0" />
+      <Icon className="h-3.5 w-3.5 shrink-0" />
       <span>{text}</span>
     </span>
   );

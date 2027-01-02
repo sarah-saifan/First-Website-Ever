@@ -57,7 +57,7 @@ interface LessonStageNode {
   desc: string;
 }
 
-const CORE_LESSON_STAGES: LessonStageNode[] = [
+const L5_STAGES: LessonStageNode[] = [
   {
     id: 'vocab',
     labelZh: '词汇探索',
@@ -86,6 +86,20 @@ const CORE_LESSON_STAGES: LessonStageNode[] = [
     icon: '🎯',
     desc: 'Mini-Games & Quizzes',
   },
+];
+
+const L6_STAGES: LessonStageNode[] = [
+  L5_STAGES[0],
+  L5_STAGES[1],
+  L5_STAGES[2],
+  {
+    id: 'story-3d',
+    labelZh: '立体街景',
+    labelEn: '3D Experience',
+    icon: '🧊',
+    desc: 'Interactive 3D Street',
+  },
+  L5_STAGES[3],
 ];
 
 export const JourneySidebar: React.FC<JourneySidebarProps> = ({
@@ -148,11 +162,18 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
         return summary.dialogueDone;
       case 'grammar':
         return summary.grammarDone;
+      case 'story-3d':
+        return Boolean(summary.story3dDone);
       case 'practice':
         return summary.practiceDone;
     }
   };
 
+  const viewingStages =
+    currentViewingLesson === 'lesson-6' ? L6_STAGES : L5_STAGES;
+  const totalViewingStages = viewingSummary
+    ? viewingSummary.totalCorePavilions
+    : viewingStages.length;
   const completedStagesCount = viewingSummary ? viewingSummary.completedCount : 0;
 
   return (
@@ -391,7 +412,7 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                             viewingSummary.isComplete ? 'text-[#2D6A4F]' : 'text-[#8F2028]'
                           }`}
                         >
-                          {completedStagesCount}/4 Complete
+                          {completedStagesCount}/{totalViewingStages} Complete
                         </span>
                       </div>
                     </div>
@@ -438,16 +459,16 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                           stroke={viewingSummary.isComplete ? '#2D6A4F' : '#D5A34A'}
                           strokeWidth="3"
                           fill="none"
-                          pathLength={4}
-                          strokeDasharray={`${Math.max(0, completedStagesCount)} 4`}
+                          pathLength={totalViewingStages}
+                          strokeDasharray={`${Math.max(0, completedStagesCount)} ${totalViewingStages}`}
                           className="transition-all duration-500"
                         />
                       </svg>
                     </div>
 
-                    {/* All 4 Sequential Core Learning Stages — Always Visible */}
+                    {/* Sequential Core Learning Stages — Always Visible */}
                     <div className="relative z-10 space-y-3">
-                      {CORE_LESSON_STAGES.map((stage) => {
+                      {viewingStages.map((stage) => {
                         const isCurrent =
                           activeLessonId === currentViewingLesson &&
                           activeLessonZone === stage.id;
@@ -581,9 +602,9 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                         </p>
                         <p className="text-[10px] text-[#8F5B1F]">
                           {viewingSummary.isComplete
-                            ? 'All 4 stages completed'
-                            : `Complete ${4 - completedStagesCount} more ${
-                                4 - completedStagesCount === 1 ? 'stage' : 'stages'
+                            ? `All ${totalViewingStages} stages completed`
+                            : `Complete ${totalViewingStages - completedStagesCount} more ${
+                                totalViewingStages - completedStagesCount === 1 ? 'stage' : 'stages'
                               }`}
                         </p>
                       </div>
@@ -658,7 +679,7 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                             l5Summary.isComplete ? 'text-[#2D6A4F]' : 'text-[#8F2028]'
                           }
                         >
-                          {l5Summary.completedCount}/4 Stages Complete
+                          {l5Summary.completedCount}/{l5Summary.totalCorePavilions} Stages Complete
                         </span>
                         <span className="inline-flex items-center gap-0.5 text-[#8F2028]">
                           Enter <ChevronRight className="h-3.5 w-3.5" />
@@ -719,7 +740,7 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                             l6Summary.isComplete ? 'text-[#2D6A4F]' : 'text-[#8F2028]'
                           }
                         >
-                          {l6Summary.completedCount}/4 Stages Complete
+                          {l6Summary.completedCount}/{l6Summary.totalCorePavilions} Stages Complete
                         </span>
                         <span className="inline-flex items-center gap-0.5 text-[#8F2028]">
                           Enter <ChevronRight className="h-3.5 w-3.5" />
@@ -955,7 +976,7 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                           Chinese Academy
                         </p>
                         <p className="text-[10px] text-[#29231F]/70">
-                          L5: {l5Summary.completedCount}/4 · L6: {l6Summary.completedCount}/4 Complete
+                          L5: {l5Summary.completedCount}/{l5Summary.totalCorePavilions} · L6: {l6Summary.completedCount}/{l6Summary.totalCorePavilions} Complete
                         </p>
                       </div>
                     </div>

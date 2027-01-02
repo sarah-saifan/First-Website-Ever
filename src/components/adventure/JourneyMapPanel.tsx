@@ -158,6 +158,17 @@ export const JourneyMapPanel: React.FC<JourneyMapPanelProps> = ({
       onEnter: () => onJumpLesson('lesson-6', 'grammar'),
     },
     {
+      key: 'l6-story-3d',
+      zh: '立体街景',
+      pinyin: 'Lìtǐ jiējǐng',
+      en: '3D Experience',
+      sealChar: '游',
+      sealPinyin: 'yóu',
+      status: l6Summary.story3dDone ? 'completed' : 'available',
+      subLabel: 'Interactive 3D street',
+      onEnter: () => onJumpLesson('lesson-6', 'story-3d'),
+    },
+    {
       key: 'l6-practice',
       zh: '夜市驿场',
       pinyin: 'Yèshì yìchǎng',
@@ -177,7 +188,7 @@ export const JourneyMapPanel: React.FC<JourneyMapPanelProps> = ({
       sealChar: '六',
       sealPinyin: 'liù',
       status: l6Complete ? 'completed' : 'locked',
-      subLabel: l6Complete ? 'Milestone reached' : 'Finish all 4 pavilions',
+      subLabel: l6Complete ? 'Milestone reached' : 'Finish all 5 pavilions',
       onEnter: l6Complete ? () => onJumpLesson('lesson-6', 'intro') : undefined,
     },
   ];
@@ -221,7 +232,11 @@ export const JourneyMapPanel: React.FC<JourneyMapPanelProps> = ({
       </div>
 
       {/* Horizontal winding town path */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div
+        className={`grid gap-3 sm:grid-cols-2 ${
+          nodes.length === 6 ? 'lg:grid-cols-6' : 'lg:grid-cols-5'
+        }`}
+      >
         {nodes.map((node) => {
           const isDone = node.status === 'completed';
           const isLocked = node.status === 'locked';

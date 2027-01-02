@@ -1214,7 +1214,7 @@ export const Lesson6StorySlice: React.FC<Lesson6StorySliceProps> = ({
   const activeObj = getActiveObjective(story.flags);
   const bothCollected = story.flags.collectedMilk && story.flags.collectedBaozi;
   const sceneBg = isStreet
-    ? '/src/assets/images/lesson6_shopping_street_1798734760832.jpg'
+    ? '/src/assets/images/lesson6_shopping_street_1798734760832.webp'
     : REALISTIC_ASSETS.supermarketInterior;
 
   const progressPct = Math.round(

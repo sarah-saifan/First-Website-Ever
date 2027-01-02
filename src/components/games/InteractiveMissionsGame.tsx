@@ -1136,7 +1136,7 @@ export const InteractiveMissionsGame: React.FC<InteractiveMissionsGameProps> = (
                           pinyinClassName="text-[11px] text-[#8F5B1F]"
                         />
                       </div>
-                      <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+                      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-8">
                         {CAL_DAYS.map((d) => {
                           const active = calDay === d;
                           const dayInfo = formatChineseDay(d);

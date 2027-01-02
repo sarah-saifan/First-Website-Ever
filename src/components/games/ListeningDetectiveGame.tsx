@@ -413,10 +413,10 @@ export const ListeningDetectiveGame: React.FC<ListeningDetectiveGameProps> = ({
                     <button
                       type="button"
                       onClick={() => handlePlay(1)}
-                      className={`inline-flex items-center gap-2.5 border px-6 py-3 text-xs font-semibold tracking-[0.14em] transition-transform hover:scale-105 ${
+                      className={`inline-flex min-h-[46px] items-center gap-2.5 rounded-full border-2 px-7 py-3 text-xs font-bold tracking-[0.06em] shadow-lg transition-transform hover:scale-105 ${
                         isPlayingWave && activePlaybackRate === 1
-                          ? 'border-[#F1E5CC] bg-[#A92831] text-[#F1E5CC]'
-                          : 'border-[#E5C17B] bg-[#8F2028] text-[#F1E5CC]'
+                          ? 'border-[#FAF4E8] bg-[#2D6A4F] text-[#FAF4E8]'
+                          : 'border-[#E5C17B] bg-[#8F2028] text-[#FAF4E8]'
                       }`}
                     >
                       <Volume2 className="h-4 w-4 text-[#E5C17B]" />
@@ -430,10 +430,10 @@ export const ListeningDetectiveGame: React.FC<ListeningDetectiveGameProps> = ({
                     <button
                       type="button"
                       onClick={() => handlePlay(0.72)}
-                      className={`border px-4 py-3 text-xs transition-colors ${
+                      className={`min-h-[46px] rounded-full border-2 px-5 py-3 text-xs font-bold transition-colors ${
                         isPlayingWave && activePlaybackRate === 0.72
-                          ? 'border-[#E5C17B] bg-[#8F2028]/80 text-[#F1E5CC]'
-                          : 'border-[#D5A34A]/45 bg-[#182D2B]/90 text-[#E5C17B] hover:border-[#E5C17B]'
+                          ? 'border-[#E5C17B] bg-[#2D6A4F] text-[#FAF4E8]'
+                          : 'border-[#D5A34A]/55 bg-[#182D2B]/90 text-[#E5C17B] hover:border-[#E5C17B]'
                       }`}
                     >
                       {isPlayingWave && activePlaybackRate === 0.72
@@ -446,7 +446,7 @@ export const ListeningDetectiveGame: React.FC<ListeningDetectiveGameProps> = ({
                         type="button"
                         onClick={stopAudioPlayback}
                         aria-label="Stop spoken audio"
-                        className="inline-flex items-center gap-1.5 border border-[#D5A34A]/45 bg-[#10201E] px-3.5 py-3 text-xs text-[#F1E5CC]/85 hover:border-[#E5C17B]"
+                        className="inline-flex min-h-[46px] items-center gap-1.5 rounded-full border border-[#D5A34A]/50 bg-[#10201E] px-4 py-3 text-xs font-semibold text-[#FAF4E8]/90 hover:border-[#E5C17B]"
                       >
                         <Square className="h-3 w-3 fill-current text-[#E5C17B]" />
                         <span>Stop</span>
@@ -635,7 +635,7 @@ export const ListeningDetectiveGame: React.FC<ListeningDetectiveGameProps> = ({
                   </button>
                 </div>
               ) : (
-                <div className="silk-surface flex flex-col justify-between gap-5 border border-[#D5A34A] p-5 md:flex-row md:items-center">
+                <div className="flex flex-col justify-between gap-5 rounded-3xl border border-[#D5A34A] bg-[#FAF4E8] p-5 shadow-md md:flex-row md:items-center">
                   <div className="space-y-2.5">
                     <p
                       className={`text-sm font-semibold ${
@@ -682,7 +682,7 @@ export const ListeningDetectiveGame: React.FC<ListeningDetectiveGameProps> = ({
               )}
             </div>
           ) : (
-            <div className="silk-surface flex flex-col items-center space-y-5 px-6 py-10 text-center">
+            <div className="flex flex-col items-center space-y-5 rounded-3xl border border-[#D5A34A]/55 bg-[#FAF4E8] px-6 py-10 text-center shadow-lg">
               <div className="animate-seal-stamp flex h-16 w-16 items-center justify-center border-2 border-[#182D2B] bg-[#182D2B] text-[#E5C17B]">
                 <ChineseText
                   zh="听"

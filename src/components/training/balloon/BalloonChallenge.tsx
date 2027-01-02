@@ -964,14 +964,14 @@ export const BalloonChallenge: React.FC<BalloonChallengeProps> = ({
                         ? [6, 30, 12][idx % 3]
                         : [8, 34, 14, 28][idx % 4];
 
-                    // Ensure generous balloon width for multi-character phrases + Pinyin
+                    // Ensure generous balloon width without horizontal overflow on 320px-375px viewports
                     const labelLen = opt.zh.length;
                     const sizeCls =
                       labelLen >= 9
-                        ? 'min-h-[126px] min-w-[164px] max-w-[220px] px-4 py-4'
+                        ? 'min-h-[120px] w-full max-w-[220px] px-3 py-3.5 sm:min-h-[126px] sm:min-w-[164px] sm:px-4 sm:py-4'
                         : labelLen >= 4
-                        ? 'min-h-[138px] min-w-[152px] max-w-[196px] px-4 py-4'
-                        : 'min-h-[146px] min-w-[140px] max-w-[172px] px-4 py-4';
+                        ? 'min-h-[128px] w-full max-w-[196px] px-3 py-3.5 sm:min-h-[138px] sm:min-w-[152px] sm:px-4 sm:py-4'
+                        : 'min-h-[136px] w-full max-w-[172px] px-3 py-3.5 sm:min-h-[146px] sm:min-w-[140px] sm:px-4 sm:py-4';
 
                     if (isWrongPopped) {
                       return (

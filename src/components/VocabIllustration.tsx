@@ -282,11 +282,13 @@ export const VocabIllustration: React.FC<VocabIllustrationProps> = React.memo(({
 
   return (
     <div
-      className="flex h-16 w-16 shrink-0 items-center justify-center border border-[#D5A34A]/50 shadow-inner"
-      style={{ backgroundColor: fillSoft }}
+      className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[#D5A34A]/55 shadow-sm md:h-[72px] md:w-[72px]"
+      style={{
+        background: `radial-gradient(circle at 30% 25%, #FFFDF8 0%, ${fillSoft} 100%)`,
+      }}
       aria-hidden="true"
     >
-      <svg viewBox="0 0 64 64" className="h-12 w-12">
+      <svg viewBox="0 0 64 64" className="h-12 w-12 md:h-14 md:w-14">
         {renderGlyph()}
       </svg>
     </div>

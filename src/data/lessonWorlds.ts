@@ -1,7 +1,7 @@
-import { DISTRICTS, DialogueTurn, GrammarPoint, TrialQuestion, VocabItem } from './curriculum';
+import { DISTRICTS, DialogueTurn, GrammarPoint, VocabItem } from './curriculum';
 import { REALISTIC_ASSETS, TOTAL_LESSON_GAMES_COUNT } from './games';
 
-export type LessonZoneId = 'intro' | 'vocab' | 'dialogue' | 'grammar' | 'practice';
+export type LessonZoneId = 'intro' | 'vocab' | 'dialogue' | 'grammar' | 'story-3d' | 'practice';
 
 export interface LessonZoneMeta {
   id: Exclude<LessonZoneId, 'intro'>;
@@ -63,7 +63,6 @@ export interface LessonWorldConfig {
   interactiveTurns: DialogueTurn[];
   vocabulary: VocabItem[];
   grammar: GrammarPoint[];
-  trial: TrialQuestion[];
   culturalHighlight: {
     title: string;
     zh: string;
@@ -73,16 +72,16 @@ export interface LessonWorldConfig {
 }
 
 export const LESSON_ASSETS = {
-  lesson5Courtyard: '/src/assets/images/lesson5_courtyard_day_1798734761288.jpg',
-  lesson6Street: '/src/assets/images/lesson6_shopping_street_1798734760832.jpg',
-  charLin: '/src/assets/images/char_lin_xiansheng_1798734761184.jpg',
-  charWang: '/src/assets/images/char_wang_shifu_1798734761461.jpg',
-  charLiMin: '/src/assets/images/char_li_min_1798734761728.jpg',
-  charChenAyi: '/src/assets/images/char_chen_ayi_1798734762389.jpg',
-  courtyardDusk: '/src/assets/images/scene_courtyard_calendar_1798732960144.jpg',
+  lesson5Courtyard: '/src/assets/images/lesson5_courtyard_day_1798734761288.webp',
+  lesson6Street: '/src/assets/images/lesson6_shopping_street_1798734760832.webp',
+  charLin: '/src/assets/images/char_lin_xiansheng_1798734761184.webp',
+  charWang: '/src/assets/images/char_wang_shifu_1798734761461.webp',
+  charLiMin: '/src/assets/images/char_li_min_1798734761728.webp',
+  charChenAyi: '/src/assets/images/char_chen_ayi_1798734762389.webp',
+  courtyardDusk: '/src/assets/images/scene_courtyard_calendar_1798732960144.webp',
   kitchen: REALISTIC_ASSETS.kitchenInterior,
   market: REALISTIC_ASSETS.supermarketInterior,
-  teahouse: '/src/assets/images/scene_teahouse_bridge_1798732961363.jpg',
+  teahouse: '/src/assets/images/scene_teahouse_bridge_1798732961363.webp',
   calendarVeranda: REALISTIC_ASSETS.calendarVeranda,
   lanternSquareDusk: REALISTIC_ASSETS.lanternSquareDusk,
 } as const;
@@ -228,7 +227,6 @@ export const LESSON_WORLDS: Record<'lesson-5' | 'lesson-6', LessonWorldConfig> =
     interactiveTurns: [...courtyard.dialogue, ...kitchen.dialogue],
     vocabulary: [...courtyard.vocabulary, ...kitchen.vocabulary],
     grammar: [...courtyard.grammar, ...kitchen.grammar],
-    trial: [...courtyard.trial, ...kitchen.trial],
     culturalHighlight: {
       title: 'A Day of Rest & Shared Table',
       zh: '休息 · 团聚',
@@ -299,6 +297,18 @@ export const LESSON_WORLDS: Record<'lesson-5' | 'lesson-6', LessonWorldConfig> =
         sealPinyin: 'jué',
         hotspotX: 59,
         hotspotY: 36,
+        bgImage: LESSON_ASSETS.lesson6Street,
+      },
+      {
+        id: 'story-3d',
+        hanzi: '立体街景',
+        pinyin: 'Lìtǐ jiējǐng',
+        english: '3D Experience',
+        tagline: 'Walk the glowing lantern street, visit the market, and share dinner in 3D.',
+        sealChar: '游',
+        sealPinyin: 'yóu',
+        hotspotX: 69,
+        hotspotY: 50,
         bgImage: LESSON_ASSETS.lesson6Street,
       },
       {
@@ -379,7 +389,6 @@ export const LESSON_WORLDS: Record<'lesson-5' | 'lesson-6', LessonWorldConfig> =
     interactiveTurns: [...market.dialogue, ...teahouse.dialogue],
     vocabulary: [...market.vocabulary, ...teahouse.vocabulary],
     grammar: [...market.grammar, ...teahouse.grammar],
-    trial: [...market.trial, ...teahouse.trial],
     culturalHighlight: {
       title: 'Street Life & Connecting Digits',
       zh: '东西 · 幺',

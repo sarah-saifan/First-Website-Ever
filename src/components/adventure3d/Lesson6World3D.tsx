@@ -777,6 +777,7 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
               ),
             }));
             onZoneComplete?.('lesson-6:vocab');
+            onZoneComplete?.('lesson-6:story-3d');
             showFloatingBanner({
               zh: '华灯夜市成',
               pinyin: 'Huádēng yèshì chéng',
@@ -1732,7 +1733,7 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
           setShowBag(false);
           setShowJournal(true);
         }}
-        className="group absolute left-3 top-3 z-20 flex max-w-[238px] flex-col gap-1 border border-[#D5A34A]/32 bg-[#0C1817]/78 px-3 py-1.5 text-left shadow-[0_6px_18px_rgba(0,0,0,0.34)] transition-colors hover:border-[#E5C17B]/70 hover:bg-[#112220]/90 sm:left-4 sm:top-3.5 sm:max-w-[264px]"
+        className="group absolute left-3 top-3 z-20 flex max-w-[calc(100vw-10.5rem)] flex-col gap-1 border border-[#D5A34A]/32 bg-[#0C1817]/78 px-3 py-1.5 text-left shadow-[0_6px_18px_rgba(0,0,0,0.34)] transition-colors hover:border-[#E5C17B]/70 hover:bg-[#112220]/90 sm:left-4 sm:top-3.5 sm:max-w-[264px]"
         aria-label="Open Travel Journal and objectives"
       >
         <div className="flex items-center justify-between gap-2.5">

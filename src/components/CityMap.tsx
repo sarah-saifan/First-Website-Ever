@@ -1,22 +1,25 @@
 import React, { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Lock } from 'lucide-react';
 import { ASSETS } from '../data/curriculum';
 import {
   CITY_DESTINATIONS,
   CityDestination,
   MainDestinationId,
 } from '../data/destinations';
+import { getResponsiveWebpSrcSet, handleImageLoadError } from '../utils/imageAssets';
 import { AtmosphereOverlay } from './AtmosphereOverlay';
 import { ChineseText } from './ChineseText';
 
 interface CityMapProps {
   onSelectDestination: (id: MainDestinationId) => void;
   visitedDestinations: MainDestinationId[];
+  examUnlocked?: boolean;
 }
 
 export const CityMap: React.FC<CityMapProps> = ({
   onSelectDestination,
   visitedDestinations,
+  examUnlocked = true,
 }) => {
   const [hoveredId, setHoveredId] = useState<MainDestinationId | null>(null);
   const [focusedId, setFocusedId] = useState<MainDestinationId>('academy');
@@ -39,8 +42,12 @@ export const CityMap: React.FC<CityMapProps> = ({
       <div className="relative h-[58vh] w-full overflow-hidden bg-gradient-to-b from-[#182D2B] to-[#10201E] sm:h-[68vh] lg:absolute lg:inset-0 lg:h-full">
         <img
           src={ASSETS.cityPanorama}
+          srcSet={getResponsiveWebpSrcSet(ASSETS.cityPanorama)}
+          sizes="100vw"
           alt="Panoramic view of a traditional Chinese lantern-lit town along a winding canal at dusk"
           referrerPolicy="no-referrer"
+          decoding="async"
+          onError={handleImageLoadError}
           className="h-full w-full object-cover object-center transition-transform duration-700"
           style={{
             transform: hoveredId ? 'scale(1.018)' : 'scale(1)',
@@ -86,6 +93,7 @@ export const CityMap: React.FC<CityMapProps> = ({
         {CITY_DESTINATIONS.map((dest, index) => {
           const isActive = activeId === dest.id;
           const isVisited = visitedDestinations.includes(dest.id);
+          const isLocked = dest.id === 'adventure-gate' && !examUnlocked;
 
           return (
             <button
@@ -102,7 +110,11 @@ export const CityMap: React.FC<CityMapProps> = ({
                 left: `${dest.mapX}%`,
                 top: `${dest.mapY}%`,
               }}
-              aria-label={`Enter ${dest.englishName} (${dest.hanziName}, ${dest.pinyinName}) — ${dest.roleTitle}`}
+              aria-label={
+                isLocked
+                  ? `${dest.englishName} (${dest.hanziName}, ${dest.pinyinName}) — Locked, requires Lessons 5 and 6`
+                  : `Enter ${dest.englishName} (${dest.hanziName}, ${dest.pinyinName}) — ${dest.roleTitle}`
+              }
               className={`group absolute z-20 -translate-x-1/2 -translate-y-1/2 transition-transform duration-300 focus:outline-none ${
                 isActive ? 'z-30 scale-105' : 'hover:scale-105'
               }`}
@@ -152,8 +164,9 @@ export const CityMap: React.FC<CityMapProps> = ({
 
                   {/* Chinese + Pinyin + English Destination Title */}
                   <div className="hidden text-left sm:flex sm:flex-col sm:items-start">
-                    <span className="font-display text-xs font-semibold tracking-[0.08em] text-[#F1E5CC] whitespace-nowrap">
-                      {dest.englishName}
+                    <span className="inline-flex items-center gap-1.5 font-display text-xs font-semibold tracking-[0.08em] text-[#F1E5CC] whitespace-nowrap">
+                      {isLocked && <Lock className="h-3 w-3 text-[#E5C17B]" aria-hidden="true" />}
+                      <span>{dest.englishName}</span>
                     </span>
                     <ChineseText
                       zh={dest.hanziName}
@@ -217,7 +230,7 @@ export const CityMap: React.FC<CityMapProps> = ({
                 key={dest.id}
                 type="button"
                 onClick={() => setFocusedId(dest.id)}
-                className={`flex flex-col items-start border px-3 py-2 text-left transition-colors ${
+                className={`flex flex-col items-start border px-2 py-2 text-left transition-colors sm:px-3 ${
                   active
                     ? 'border-[#E5C17B] bg-[#8F2028] text-[#F1E5CC]'
                     : 'border-[#D5A34A]/35 bg-[#10201E]/85 text-[#F1E5CC]/80'
@@ -248,7 +261,11 @@ export const CityMap: React.FC<CityMapProps> = ({
               <span>{activeDest.roleTitle}</span>
               <span aria-hidden="true">·</span>
               <span className="text-[#F1E5CC]/75">
-                {visitedDestinations.includes(activeDest.id) ? 'Explored' : 'Awaiting Visit'}
+                {activeDest.id === 'adventure-gate' && !examUnlocked
+                  ? 'Locked · Requires Lessons 5 & 6'
+                  : visitedDestinations.includes(activeDest.id)
+                  ? 'Explored'
+                  : 'Awaiting Visit'}
               </span>
             </div>
 
@@ -290,7 +307,12 @@ export const CityMap: React.FC<CityMapProps> = ({
               onClick={() => handleActivate(activeDest.id)}
               className="group inline-flex items-center gap-3 border border-[#E5C17B]/80 bg-[#8F2028] px-6 py-3.5 text-xs font-semibold tracking-[0.16em] text-[#F1E5CC] transition-all duration-200 hover:bg-[#A92831] hover:shadow-[0_0_24px_rgba(213,163,74,0.3)] whitespace-nowrap shrink-0"
             >
-              <span className="font-display">ENTER</span>
+              {activeDest.id === 'adventure-gate' && !examUnlocked && (
+                <Lock className="h-3.5 w-3.5 text-[#E5C17B]" aria-hidden="true" />
+              )}
+              <span className="font-display">
+                {activeDest.id === 'adventure-gate' && !examUnlocked ? 'REQUIREMENTS' : 'ENTER'}
+              </span>
               <ChineseText
                 zh={activeDest.hanziName}
                 pinyin={activeDest.pinyinName}

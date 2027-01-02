@@ -1,14 +1,44 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { ChineseText } from './components/ChineseText';
 import { CityMap } from './components/CityMap';
 import { EntranceGate } from './components/EntranceGate';
+import { SceneLoadingState } from './components/SceneLoadingState';
 import { SettingsModal } from './components/SettingsModal';
 import { TopBar } from './components/TopBar';
-import { AdventureGate } from './components/destinations/AdventureGate';
-import { AcademyTab, ChineseAcademy } from './components/destinations/ChineseAcademy';
-import { TrainingWorld } from './components/destinations/TrainingWorld';
-import { TreasureMapOverlay } from './components/adventure/TreasureMapOverlay';
-import { JourneySidebar, MapViewMode } from './components/adventure/JourneySidebar';
+import type { AcademyTab } from './components/destinations/ChineseAcademy';
+import type { MapViewMode } from './components/adventure/JourneySidebar';
+
+const JourneySidebar = lazy(() =>
+  import('./components/adventure/JourneySidebar').then((m) => ({
+    default: m.JourneySidebar,
+  }))
+);
+
+const ChineseAcademy = lazy(() =>
+  import('./components/destinations/ChineseAcademy').then((m) => ({
+    default: m.ChineseAcademy,
+  }))
+);
+const TrainingWorld = lazy(() =>
+  import('./components/destinations/TrainingWorld').then((m) => ({
+    default: m.TrainingWorld,
+  }))
+);
+const AdventureGate = lazy(() =>
+  import('./components/destinations/AdventureGate').then((m) => ({
+    default: m.AdventureGate,
+  }))
+);
+const TeacherPanel = lazy(() =>
+  import('./components/teacher/TeacherPanel').then((m) => ({
+    default: m.TeacherPanel,
+  }))
+);
+const TreasureMapOverlay = lazy(() =>
+  import('./components/adventure/TreasureMapOverlay').then((m) => ({
+    default: m.TreasureMapOverlay,
+  }))
+);
 import {
   LessonId,
   AdventureState,
@@ -16,18 +46,19 @@ import {
   PracticeMistake,
   computeTotalPracticeStars,
   computeTotalExperiencePoints,
+  getLessonCompletionSummary,
   loadMasteredVocab,
   loadAdventureState,
   recordPracticeMistake,
   saveAdventureState,
 } from './data/adventureState';
-import { GameScoresMap, loadGameScores } from './data/games';
+import { GameScoresMap, loadGameScores } from './data/gameRegistry';
 import {
   TRAINING_WORLD_STORAGE_KEY,
   TrainingJourneyLocationId,
   loadTrainingWorldState,
 } from './data/trainingWorldState';
-import { TrainingWorldSaveState } from './data/trainingWorldTypes';
+import { TrainingActivityId, TrainingWorldSaveState } from './data/trainingWorldTypes';
 import { LessonZoneId } from './data/lessonWorlds';
 import {
   CITY_DESTINATIONS,
@@ -36,7 +67,7 @@ import {
 } from './data/destinations';
 import { playChime, syncAudioSettings } from './utils/audio';
 
-type AppRoute = 'entrance' | 'map' | MainDestinationId;
+type AppRoute = 'entrance' | 'map' | MainDestinationId | 'teacher';
 type DoorPhase = 'idle' | 'closed' | 'opening';
 
 interface SavedCityState {
@@ -99,12 +130,8 @@ export default function App() {
   const [trainingState, setTrainingState] = useState<TrainingWorldSaveState>(
     loadTrainingWorldState
   );
-  const [trainingLaunchTarget, setTrainingLaunchTarget] = useState<{
-    activityId: TrainingJourneyLocationId;
-    nonce: number;
-  } | null>(null);
-  const [currentTrainingActivity, setCurrentTrainingActivity] =
-    useState<TrainingJourneyLocationId | null>(null);
+  const [activeTrainingId, setActiveTrainingId] = useState<TrainingActivityId | null>(null);
+  const [atelierScrollNonce, setAtelierScrollNonce] = useState(0);
   const [transitionTarget, setTransitionTarget] = useState<CityDestination | null>(null);
   const [doorPhase, setDoorPhase] = useState<DoorPhase>('idle');
   const timerRef = useRef<number | null>(null);
@@ -115,6 +142,19 @@ export default function App() {
     masteredVocab,
     scores
   );
+  const l5Summary = getLessonCompletionSummary(
+    'lesson-5',
+    adventure.completedZones,
+    masteredVocab,
+    scores
+  );
+  const l6Summary = getLessonCompletionSummary(
+    'lesson-6',
+    adventure.completedZones,
+    masteredVocab,
+    scores
+  );
+  const examUnlocked = l5Summary.isComplete && l6Summary.isComplete;
 
   useEffect(() => {
     try {
@@ -148,7 +188,7 @@ export default function App() {
       }
     } else if (route === 'training-world') {
       setMapViewMode('training-world');
-    } else if (route !== 'entrance') {
+    } else if (route !== 'entrance' && route !== 'teacher') {
       setMapViewMode('realm');
     }
   }, [route, currentAcademyLesson]);
@@ -177,7 +217,10 @@ export default function App() {
 
   const effectiveMuted = state.muted || adventure.audioSettings.muteAll;
 
-  const navigateWithTransition = (next: AppRoute) => {
+  const navigateWithTransition = (
+    next: AppRoute,
+    options?: { preserveTrainingActivity?: boolean }
+  ) => {
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
@@ -186,7 +229,7 @@ export default function App() {
     if (next === route && doorPhase === 'idle') return;
 
     const dest =
-      next === 'entrance' || next === 'map'
+      next === 'entrance' || next === 'map' || next === 'teacher'
         ? null
         : CITY_DESTINATIONS.find((d) => d.id === next) || null;
 
@@ -201,6 +244,9 @@ export default function App() {
 
     timerRef.current = window.setTimeout(() => {
       setRoute(next);
+      if (next !== 'training-world' || !options?.preserveTrainingActivity) {
+        setActiveTrainingId(null);
+      }
       if (next === 'map' && route === 'entrance') {
         setJourneySidebarOpen(true);
         setMapOverlayOpen(false);
@@ -302,23 +348,35 @@ export default function App() {
     setMapOverlayOpen(true);
   };
 
+  const currentTrainingActivity: TrainingJourneyLocationId | null =
+    activeTrainingId === null
+      ? null
+      : activeTrainingId === 'balloon' ||
+        activeTrainingId === 'time-traveler' ||
+        activeTrainingId === 'puzzle-master' ||
+        activeTrainingId === 'mystery-box' ||
+        activeTrainingId === 'phone-chat'
+      ? activeTrainingId
+      : 'atelier';
+
   const handleJumpTrainingActivity = (activityId: TrainingJourneyLocationId) => {
     setTrainingState(loadTrainingWorldState());
     setScores(loadGameScores());
-    setTrainingLaunchTarget({ activityId, nonce: Date.now() });
-    setCurrentTrainingActivity(activityId);
     setMapViewMode('training-world');
+    if (activityId === 'atelier') {
+      setActiveTrainingId(null);
+      setAtelierScrollNonce((n) => n + 1);
+    } else {
+      setActiveTrainingId(activityId);
+    }
     if (route !== 'training-world') {
-      navigateWithTransition('training-world');
+      navigateWithTransition('training-world', { preserveTrainingActivity: true });
     }
   };
 
-  const handleTrainingActiveChange = (activityId: TrainingJourneyLocationId | null) => {
-    setCurrentTrainingActivity(activityId);
+  const handleSelectTrainingActivity = (activityId: TrainingActivityId | null) => {
+    setActiveTrainingId(activityId);
     setTrainingState(loadTrainingWorldState());
-    if (activityId === null) {
-      setTrainingLaunchTarget(null);
-    }
   };
 
   const activeDestination: MainDestinationId | null =
@@ -345,9 +403,11 @@ export default function App() {
         <>
           <TopBar
             activeDestination={activeDestination}
+            isTeacherActive={route === 'teacher'}
             muted={effectiveMuted}
             totalStars={totalStars}
             mistakeCount={unresolvedMistakes}
+            examUnlocked={examUnlocked}
             onGoEntrance={() => navigateWithTransition('entrance')}
             onGoMap={() => navigateWithTransition('map')}
             onOpenDestination={(id) => {
@@ -358,20 +418,31 @@ export default function App() {
                 setCurrentLessonZone('intro');
                 setAcademyNavNonce((n) => n + 1);
               } else if (id === 'training-world') {
-                setTrainingLaunchTarget(null);
-                setCurrentTrainingActivity(null);
+                setActiveTrainingId(null);
                 setTrainingState(loadTrainingWorldState());
               }
               navigateWithTransition(id);
             }}
-            onOpenProgress={handleOpenProgress}
+            onOpenTeacher={() => {
+              setMapOverlayOpen(false);
+              navigateWithTransition('teacher');
+            }}
+            onOpenProgress={() => {
+              if (route === 'teacher') {
+                navigateWithTransition('map');
+                return;
+              }
+              handleOpenProgress();
+            }}
             onOpenSettings={() => setSettingsOpen(true)}
             onToggleMute={handleToggleMute}
           />
 
           <div
             className={`transition-[padding] duration-300 ${
-              journeySidebarOpen ? 'md:pr-[320px] xl:pr-[340px]' : ''
+              route !== 'teacher' && journeySidebarOpen
+                ? 'md:pr-[320px] xl:pr-[340px]'
+                : ''
             }`}
           >
             {route === 'map' && (
@@ -384,153 +455,210 @@ export default function App() {
                     setCurrentLessonZone('intro');
                     setAcademyNavNonce((n) => n + 1);
                   } else if (id === 'training-world') {
-                    setTrainingLaunchTarget(null);
-                    setCurrentTrainingActivity(null);
+                    setActiveTrainingId(null);
                     setTrainingState(loadTrainingWorldState());
                   }
                   navigateWithTransition(id);
                 }}
                 visitedDestinations={state.visitedDestinations}
+                examUnlocked={examUnlocked}
               />
             )}
 
             {route === 'academy' && (
-              <ChineseAcademy
-                muted={effectiveMuted}
-                adventure={adventure}
-                masteredVocab={masteredVocab}
-                onToggleMastered={handleToggleMastered}
-                initialTab={academyTab}
-                navigationNonce={academyNavNonce}
-                lessonJumpTarget={academyLessonTarget}
-                onActiveLessonChange={setCurrentAcademyLesson}
-                onActiveZoneChange={setCurrentLessonZone}
-                onReturnToCity={() => navigateWithTransition('map')}
-                onNavigateDestination={(id) => navigateWithTransition(id)}
-                onZoneComplete={handleZoneComplete}
-                onRecordMistake={handleRecordMistake}
-                onMarkMistakeReviewed={handleMarkMistakeReviewed}
-                onClearReviewedMistakes={handleClearReviewedMistakes}
-                onClearAllMistakes={handleClearAllMistakes}
-                onOpenSettings={() => setSettingsOpen(true)}
-                onScoreSaved={handleScoreSaved}
-              />
+              <Suspense
+                fallback={
+                  <SceneLoadingState
+                    zh="中国书院"
+                    pinyin="Zhōngguó Shūyuàn"
+                    en="Entering Chinese Academy…"
+                  />
+                }
+              >
+                <ChineseAcademy
+                  muted={effectiveMuted}
+                  adventure={adventure}
+                  masteredVocab={masteredVocab}
+                  onToggleMastered={handleToggleMastered}
+                  initialTab={academyTab}
+                  navigationNonce={academyNavNonce}
+                  lessonJumpTarget={academyLessonTarget}
+                  onActiveLessonChange={setCurrentAcademyLesson}
+                  onActiveZoneChange={setCurrentLessonZone}
+                  onReturnToCity={() => navigateWithTransition('map')}
+                  onNavigateDestination={(id) => navigateWithTransition(id)}
+                  onZoneComplete={handleZoneComplete}
+                  onRecordMistake={handleRecordMistake}
+                  onMarkMistakeReviewed={handleMarkMistakeReviewed}
+                  onClearReviewedMistakes={handleClearReviewedMistakes}
+                  onClearAllMistakes={handleClearAllMistakes}
+                  onOpenSettings={() => setSettingsOpen(true)}
+                  onScoreSaved={handleScoreSaved}
+                />
+              </Suspense>
             )}
 
             {route === 'training-world' && (
-              <TrainingWorld
-                key={`training-world-${trainingLaunchTarget?.nonce ?? 'hub'}`}
-                muted={effectiveMuted}
-                onReturnToCity={() => navigateWithTransition('map')}
-                onMistake={handleRecordMistake}
-                onScoreSaved={handleScoreSaved}
-                launchTarget={trainingLaunchTarget}
-                onActiveActivityChange={handleTrainingActiveChange}
-              />
+              <Suspense
+                fallback={
+                  <SceneLoadingState
+                    zh="演练天地"
+                    pinyin="Yǎnliàn Tiāndì"
+                    en="Entering Training World…"
+                  />
+                }
+              >
+                <TrainingWorld
+                  muted={effectiveMuted}
+                  activeActivity={activeTrainingId}
+                  atelierScrollNonce={atelierScrollNonce}
+                  onSelectActivity={handleSelectTrainingActivity}
+                  onReturnToCity={() => navigateWithTransition('map')}
+                  onMistake={handleRecordMistake}
+                  onScoreSaved={handleScoreSaved}
+                />
+              </Suspense>
             )}
 
             {route === 'adventure-gate' && (
-              <AdventureGate
-                muted={effectiveMuted}
-                onReturnToCity={() => navigateWithTransition('map')}
-                onNavigateDestination={(id) => navigateWithTransition(id)}
-              />
+              <Suspense
+                fallback={
+                  <SceneLoadingState
+                    zh="冒险之门"
+                    pinyin="Màoxiǎn zhī Mén"
+                    en="Entering Adventure Gate…"
+                  />
+                }
+              >
+                <AdventureGate
+                  muted={effectiveMuted}
+                  examUnlocked={examUnlocked}
+                  l5Summary={l5Summary}
+                  l6Summary={l6Summary}
+                  onReturnToCity={() => navigateWithTransition('map')}
+                  onNavigateDestination={(id) => navigateWithTransition(id)}
+                />
+              </Suspense>
+            )}
+
+            {route === 'teacher' && (
+              <Suspense
+                fallback={
+                  <SceneLoadingState
+                    zh="教师管理"
+                    pinyin="Jiàoshī guǎnlǐ"
+                    en="Loading Teacher Panel…"
+                  />
+                }
+              >
+                <TeacherPanel onReturnToSite={() => navigateWithTransition('map')} />
+              </Suspense>
             )}
           </div>
 
-          <TreasureMapOverlay
-            isOpen={mapOverlayOpen}
-            onClose={() => setMapOverlayOpen(false)}
-            route={route}
-            activeLessonId={route === 'academy' ? currentAcademyLesson : null}
-            activeLessonZone={currentLessonZone}
-            activeTrainingActivity={route === 'training-world' ? currentTrainingActivity : null}
-            activeView={mapViewMode}
-            onChangeView={setMapViewMode}
-            adventure={adventure}
-            masteredVocab={masteredVocab}
-            scores={scores}
-            trainingState={trainingState}
-            totalStars={totalStars}
-            totalXP={totalXP}
-            muted={effectiveMuted}
-            onNavigate={(nextRoute) => {
-              if (nextRoute === 'academy') {
-                setAcademyTab('lessons');
-                setAcademyLessonTarget(null);
-                setCurrentAcademyLesson(null);
-                setCurrentLessonZone('intro');
-                setAcademyNavNonce((n) => n + 1);
-              } else if (nextRoute === 'training-world') {
-                setTrainingLaunchTarget(null);
-                setCurrentTrainingActivity(null);
-                setTrainingState(loadTrainingWorldState());
-              }
-              navigateWithTransition(nextRoute);
-              setMapOverlayOpen(false);
-            }}
-            onJumpLesson={(lessonId, zone = 'intro') => {
-              setAcademyLessonTarget({ lessonId, zone, nonce: Date.now() });
-              setAcademyTab('lessons');
-              setCurrentAcademyLesson(lessonId);
-              setCurrentLessonZone(zone);
-              if (route !== 'academy') {
-                navigateWithTransition('academy');
-              }
-              setMapOverlayOpen(false);
-            }}
-            onJumpTrainingActivity={(activityId) => {
-              handleJumpTrainingActivity(activityId);
-              setMapOverlayOpen(false);
-            }}
-          />
+          {route !== 'teacher' && (
+            <>
+              {mapOverlayOpen && (
+                <Suspense fallback={null}>
+                  <TreasureMapOverlay
+                    isOpen={mapOverlayOpen}
+                    onClose={() => setMapOverlayOpen(false)}
+                    route={route}
+                    activeLessonId={route === 'academy' ? currentAcademyLesson : null}
+                    activeLessonZone={currentLessonZone}
+                    activeTrainingActivity={
+                      route === 'training-world' ? currentTrainingActivity : null
+                    }
+                    activeView={mapViewMode}
+                    onChangeView={setMapViewMode}
+                    adventure={adventure}
+                    masteredVocab={masteredVocab}
+                    scores={scores}
+                    trainingState={trainingState}
+                    totalStars={totalStars}
+                    totalXP={totalXP}
+                    muted={effectiveMuted}
+                    onNavigate={(nextRoute) => {
+                      if (nextRoute === 'academy') {
+                        setAcademyTab('lessons');
+                        setAcademyLessonTarget(null);
+                        setCurrentAcademyLesson(null);
+                        setCurrentLessonZone('intro');
+                        setAcademyNavNonce((n) => n + 1);
+                      } else if (nextRoute === 'training-world') {
+                        setActiveTrainingId(null);
+                        setTrainingState(loadTrainingWorldState());
+                      }
+                      navigateWithTransition(nextRoute);
+                      setMapOverlayOpen(false);
+                    }}
+                    onJumpLesson={(lessonId, zone = 'intro') => {
+                      setAcademyLessonTarget({ lessonId, zone, nonce: Date.now() });
+                      setAcademyTab('lessons');
+                      setCurrentAcademyLesson(lessonId);
+                      setCurrentLessonZone(zone);
+                      if (route !== 'academy') {
+                        navigateWithTransition('academy');
+                      }
+                      setMapOverlayOpen(false);
+                    }}
+                    onJumpTrainingActivity={(activityId) => {
+                      handleJumpTrainingActivity(activityId);
+                      setMapOverlayOpen(false);
+                    }}
+                  />
+                </Suspense>
+              )}
 
-          <JourneySidebar
-            isOpen={journeySidebarOpen}
-            onToggle={() => setJourneySidebarOpen((prev) => !prev)}
-            route={route}
-            activeLessonId={route === 'academy' ? currentAcademyLesson : null}
-            activeLessonZone={currentLessonZone}
-            activeTrainingActivity={route === 'training-world' ? currentTrainingActivity : null}
-            activeView={mapViewMode}
-            onChangeView={setMapViewMode}
-            adventure={adventure}
-            masteredVocab={masteredVocab}
-            scores={scores}
-            trainingState={trainingState}
-            totalStars={totalStars}
-            totalXP={totalXP}
-            muted={effectiveMuted}
-            onNavigate={(nextRoute) => {
-              if (nextRoute === 'academy') {
+          <Suspense fallback={null}>
+            <JourneySidebar
+              isOpen={journeySidebarOpen}
+              onToggle={() => setJourneySidebarOpen((prev) => !prev)}
+              route={route}
+              activeLessonId={route === 'academy' ? currentAcademyLesson : null}
+              activeLessonZone={currentLessonZone}
+              activeTrainingActivity={route === 'training-world' ? currentTrainingActivity : null}
+              activeView={mapViewMode}
+              onChangeView={setMapViewMode}
+              adventure={adventure}
+              masteredVocab={masteredVocab}
+              scores={scores}
+              trainingState={trainingState}
+              totalStars={totalStars}
+              totalXP={totalXP}
+              muted={effectiveMuted}
+              onNavigate={(nextRoute) => {
+                if (nextRoute === 'academy') {
+                  setAcademyTab('lessons');
+                  setAcademyLessonTarget(null);
+                  setCurrentAcademyLesson(null);
+                  setCurrentLessonZone('intro');
+                  setAcademyNavNonce((n) => n + 1);
+                } else if (nextRoute === 'training-world') {
+                  setActiveTrainingId(null);
+                  setTrainingState(loadTrainingWorldState());
+                }
+                navigateWithTransition(nextRoute);
+              }}
+              onJumpLesson={(lessonId, zone = 'intro') => {
+                setAcademyLessonTarget({ lessonId, zone, nonce: Date.now() });
                 setAcademyTab('lessons');
-                setAcademyLessonTarget(null);
-                setCurrentAcademyLesson(null);
-                setCurrentLessonZone('intro');
-                setAcademyNavNonce((n) => n + 1);
-              } else if (nextRoute === 'training-world') {
-                setTrainingLaunchTarget(null);
-                setCurrentTrainingActivity(null);
+                setCurrentAcademyLesson(lessonId);
+                setCurrentLessonZone(zone);
+                if (route !== 'academy') {
+                  navigateWithTransition('academy');
+                }
+              }}
+              onJumpTrainingActivity={handleJumpTrainingActivity}
+              onOpenFullMap={() => {
+                setScores(loadGameScores());
                 setTrainingState(loadTrainingWorldState());
-              }
-              navigateWithTransition(nextRoute);
-            }}
-            onJumpLesson={(lessonId, zone = 'intro') => {
-              setAcademyLessonTarget({ lessonId, zone, nonce: Date.now() });
-              setAcademyTab('lessons');
-              setCurrentAcademyLesson(lessonId);
-              setCurrentLessonZone(zone);
-              if (route !== 'academy') {
-                navigateWithTransition('academy');
-              }
-            }}
-            onJumpTrainingActivity={handleJumpTrainingActivity}
-            onOpenFullMap={() => {
-              setScores(loadGameScores());
-              setTrainingState(loadTrainingWorldState());
-              setMapOverlayOpen(true);
-            }}
-          />
+                setMapOverlayOpen(true);
+              }}
+            />
+          </Suspense>
+            </>
+          )}
         </>
       )}
 

@@ -8,7 +8,7 @@ interface GameActivityPreviewProps {
 }
 
 /**
- * Compact, self-explanatory visual diagrams for each mini-game card.
+ * Rounded, child-friendly visual diagrams for each mini-game card and intro screen.
  * Each activity shows its actual mechanic at a glance using canonical Chinese + Pinyin.
  */
 export const GameActivityPreview: React.FC<GameActivityPreviewProps> = React.memo(({
@@ -16,8 +16,8 @@ export const GameActivityPreview: React.FC<GameActivityPreviewProps> = React.mem
   compact = false,
 }) => {
   const frameClass = compact
-    ? 'border border-[#D5A34A]/30 bg-[#0D1A18]/85 p-2.5'
-    : 'border border-[#D5A34A]/35 bg-[#0D1A18]/88 p-3';
+    ? 'rounded-2xl border border-[#E5C17B]/35 bg-[#102421]/90 p-2.5'
+    : 'rounded-2xl border border-[#D5A34A]/40 bg-[#102421] p-4 shadow-sm';
 
   switch (kind) {
     case 'word-match':
@@ -25,14 +25,14 @@ export const GameActivityPreview: React.FC<GameActivityPreviewProps> = React.mem
         <div className={frameClass} aria-hidden="true">
           <div className="relative grid grid-cols-[1fr_28px_1fr] items-center gap-1">
             <div className="space-y-1.5">
-              <div className="border border-[#E5C17B]/60 bg-[#182D2B] px-2 py-1 text-center">
-                <p className="font-chinese text-xs font-bold leading-tight text-[#F1E5CC]">
+              <div className="rounded-xl border border-[#E5C17B]/65 bg-[#1B3A32] px-2 py-1.5 text-center">
+                <p className="font-chinese text-xs font-bold leading-tight text-[#FAF4E8]">
                   今天
                 </p>
                 <p className="text-[9px] leading-tight text-[#E5C17B]">jīntiān</p>
               </div>
-              <div className="border border-[#D5A34A]/25 bg-[#10201E] px-2 py-1 text-center opacity-75">
-                <p className="font-chinese text-xs font-bold leading-tight text-[#F1E5CC]">
+              <div className="rounded-xl border border-[#D5A34A]/30 bg-[#10201E] px-2 py-1.5 text-center opacity-75">
+                <p className="font-chinese text-xs font-bold leading-tight text-[#FAF4E8]">
                   休息
                 </p>
                 <p className="text-[9px] leading-tight text-[#E5C17B]">xiūxi</p>
@@ -47,10 +47,11 @@ export const GameActivityPreview: React.FC<GameActivityPreviewProps> = React.mem
               <path
                 d="M0 13 C12 13, 16 13, 28 13"
                 stroke="#E5C17B"
-                strokeWidth="2"
+                strokeWidth="2.5"
+                strokeLinecap="round"
               />
-              <circle cx="0" cy="13" r="2.5" fill="#E5C17B" />
-              <circle cx="28" cy="13" r="2.5" fill="#E5C17B" />
+              <circle cx="0" cy="13" r="3" fill="#E5C17B" />
+              <circle cx="28" cy="13" r="3" fill="#E5C17B" />
               <path
                 d="M0 36 C12 36, 16 36, 28 36"
                 stroke="#D5A34A"
@@ -61,13 +62,13 @@ export const GameActivityPreview: React.FC<GameActivityPreviewProps> = React.mem
             </svg>
 
             <div className="space-y-1.5">
-              <div className="border border-[#E5C17B]/60 bg-[#182D2B] px-2 py-1.5 text-center">
-                <p className="text-[10px] font-semibold leading-tight text-[#F1E5CC]">
+              <div className="rounded-xl border border-[#E5C17B]/65 bg-[#1B3A32] px-2 py-2 text-center">
+                <p className="text-[10px] font-semibold leading-tight text-[#FAF4E8]">
                   today
                 </p>
               </div>
-              <div className="border border-[#D5A34A]/25 bg-[#10201E] px-2 py-1.5 text-center opacity-75">
-                <p className="text-[10px] font-medium leading-tight text-[#F1E5CC]/80">
+              <div className="rounded-xl border border-[#D5A34A]/30 bg-[#10201E] px-2 py-2 text-center opacity-75">
+                <p className="text-[10px] font-medium leading-tight text-[#FAF4E8]/80">
                   to rest
                 </p>
               </div>
@@ -80,8 +81,8 @@ export const GameActivityPreview: React.FC<GameActivityPreviewProps> = React.mem
       return (
         <div className={frameClass} aria-hidden="true">
           <div className="space-y-2">
-            <div className="flex items-center justify-center gap-1.5">
-              <span className="border border-[#D5A34A]/45 bg-[#F1E5CC] px-2 py-0.5 text-center text-[#29231F]">
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              <span className="rounded-xl border border-[#D5A34A]/50 bg-[#FAF4E8] px-2 py-1 text-center text-[#29231F]">
                 <span className="block font-chinese text-[11px] font-bold leading-tight">
                   做饭
                 </span>
@@ -90,16 +91,16 @@ export const GameActivityPreview: React.FC<GameActivityPreviewProps> = React.mem
                 </span>
               </span>
               <span className="text-xs font-bold text-[#E5C17B]">→</span>
-              <span className="border border-[#E5C17B] bg-[#182D2B] px-2 py-0.5 text-center">
-                <span className="block font-chinese text-[11px] font-bold leading-tight text-[#F1E5CC]">
+              <span className="rounded-xl border border-[#E5C17B] bg-[#1B3A32] px-2 py-1 text-center">
+                <span className="block font-chinese text-[11px] font-bold leading-tight text-[#FAF4E8]">
                   我会
                 </span>
                 <span className="block text-[8px] leading-tight text-[#E5C17B]">
                   wǒ huì
                 </span>
               </span>
-              <span className="border border-[#E5C17B] bg-[#182D2B] px-2 py-0.5 text-center">
-                <span className="block font-chinese text-[11px] font-bold leading-tight text-[#F1E5CC]">
+              <span className="rounded-xl border border-[#E5C17B] bg-[#1B3A32] px-2 py-1 text-center">
+                <span className="block font-chinese text-[11px] font-bold leading-tight text-[#FAF4E8]">
                   做饭
                 </span>
                 <span className="block text-[8px] leading-tight text-[#E5C17B]">
@@ -108,17 +109,17 @@ export const GameActivityPreview: React.FC<GameActivityPreviewProps> = React.mem
               </span>
               <span className="font-chinese text-xs font-bold text-[#E5C17B]">。</span>
             </div>
-            <div className="flex items-center justify-center gap-1 text-[9px] text-[#E5C17B]/85">
-              <span className="border border-dashed border-[#D5A34A]/45 px-1.5 py-0.5">
+            <div className="flex items-center justify-center gap-1.5 text-[9px] text-[#E5C17B]/85">
+              <span className="rounded-lg border border-dashed border-[#D5A34A]/55 px-2 py-0.5 font-bold">
                 1
               </span>
-              <span className="border border-dashed border-[#D5A34A]/45 px-1.5 py-0.5">
+              <span className="rounded-lg border border-dashed border-[#D5A34A]/55 px-2 py-0.5 font-bold">
                 2
               </span>
-              <span className="border border-dashed border-[#D5A34A]/45 px-1.5 py-0.5">
+              <span className="rounded-lg border border-dashed border-[#D5A34A]/55 px-2 py-0.5 font-bold">
                 3
               </span>
-              <span className="ml-1 text-[#F1E5CC]/70">Order tiles</span>
+              <span className="ml-1 text-[#FAF4E8]/80">Order tiles</span>
             </div>
           </div>
         </div>
@@ -128,27 +129,27 @@ export const GameActivityPreview: React.FC<GameActivityPreviewProps> = React.mem
       return (
         <div className={frameClass} aria-hidden="true">
           <div className="flex items-center gap-2.5">
-            <div className="flex shrink-0 items-center gap-1.5 border border-[#E5C17B]/55 bg-[#8F2028]/85 px-2.5 py-2 text-[#F1E5CC]">
-              <Volume2 className="h-3.5 w-3.5 text-[#E5C17B]" />
+            <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-[#E5C17B]/65 bg-[#8F2028] px-3 py-2.5 text-[#FAF4E8]">
+              <Volume2 className="h-4 w-4 text-[#E5C17B]" />
               <div className="flex items-end gap-0.5">
-                <span className="h-2 w-0.5 bg-[#E5C17B]" />
-                <span className="h-3.5 w-0.5 bg-[#E5C17B]" />
-                <span className="h-2.5 w-0.5 bg-[#E5C17B]" />
+                <span className="h-2 w-0.5 rounded-full bg-[#E5C17B]" />
+                <span className="h-3.5 w-0.5 rounded-full bg-[#E5C17B]" />
+                <span className="h-2.5 w-0.5 rounded-full bg-[#E5C17B]" />
               </div>
             </div>
 
             <div className="grid flex-1 grid-cols-2 gap-1.5">
-              <div className="flex items-center justify-between border border-[#E5C17B]/70 bg-[#182D2B] px-2 py-1">
+              <div className="flex items-center justify-between rounded-xl border border-[#E5C17B]/75 bg-[#1B3A32] px-2 py-1.5">
                 <div>
-                  <p className="font-chinese text-[11px] font-bold leading-tight text-[#F1E5CC]">
+                  <p className="font-chinese text-[11px] font-bold leading-tight text-[#FAF4E8]">
                     饺子
                   </p>
                   <p className="text-[8px] leading-tight text-[#E5C17B]">jiǎozi</p>
                 </div>
-                <Check className="h-3 w-3 text-[#E5C17B]" />
+                <Check className="h-3.5 w-3.5 text-[#E5C17B]" />
               </div>
-              <div className="border border-[#D5A34A]/25 bg-[#10201E] px-2 py-1 opacity-70">
-                <p className="font-chinese text-[11px] font-bold leading-tight text-[#F1E5CC]">
+              <div className="rounded-xl border border-[#D5A34A]/25 bg-[#10201E] px-2 py-1.5 opacity-75">
+                <p className="font-chinese text-[11px] font-bold leading-tight text-[#FAF4E8]">
                   面条儿
                 </p>
                 <p className="text-[8px] leading-tight text-[#E5C17B]">miàntiáor</p>
@@ -162,22 +163,22 @@ export const GameActivityPreview: React.FC<GameActivityPreviewProps> = React.mem
       return (
         <div className={frameClass} aria-hidden="true">
           <div className="grid grid-cols-4 gap-1.5">
-            <div className="flex h-11 flex-col items-center justify-center border border-[#E5C17B]/70 bg-[#F1E5CC] px-1 text-[#29231F]">
+            <div className="flex h-12 flex-col items-center justify-center rounded-xl border border-[#E5C17B]/70 bg-[#FAF4E8] px-1 text-[#29231F]">
               <span className="font-chinese text-[11px] font-bold leading-tight">
                 包子
               </span>
               <span className="text-[8px] leading-tight text-[#8F5B1F]">bāozi</span>
             </div>
-            <div className="flex h-11 flex-col items-center justify-center border border-[#D5A34A]/40 bg-[#182D2B] text-[#E5C17B]/80">
+            <div className="flex h-12 flex-col items-center justify-center rounded-xl border border-[#D5A34A]/45 bg-[#1B3A32] text-[#E5C17B]">
               <span className="font-chinese text-xs font-bold leading-tight">词</span>
-              <span className="text-[8px] leading-tight text-[#E5C17B]/75">cí</span>
+              <span className="text-[8px] leading-tight text-[#E5C17B]/80">cí</span>
             </div>
-            <div className="flex h-11 items-center justify-center border border-[#E5C17B]/70 bg-[#F1E5CC] px-1 text-center text-[9px] font-semibold leading-tight text-[#182D2B]">
+            <div className="flex h-12 items-center justify-center rounded-xl border border-[#E5C17B]/70 bg-[#FAF4E8] px-1 text-center text-[9px] font-bold leading-tight text-[#182D2B]">
               buns
             </div>
-            <div className="flex h-11 flex-col items-center justify-center border border-[#D5A34A]/40 bg-[#182D2B] text-[#E5C17B]/80">
+            <div className="flex h-12 flex-col items-center justify-center rounded-xl border border-[#D5A34A]/45 bg-[#1B3A32] text-[#E5C17B]">
               <span className="font-chinese text-xs font-bold leading-tight">词</span>
-              <span className="text-[8px] leading-tight text-[#E5C17B]/75">cí</span>
+              <span className="text-[8px] leading-tight text-[#E5C17B]/80">cí</span>
             </div>
           </div>
         </div>
@@ -187,21 +188,21 @@ export const GameActivityPreview: React.FC<GameActivityPreviewProps> = React.mem
       return (
         <div className={frameClass} aria-hidden="true">
           <div className="flex items-center justify-between gap-2.5">
-            <div className="flex items-center gap-1.5 text-[#E5C17B]">
+            <div className="flex items-center gap-1.5 rounded-full bg-[#1B3A32] px-2.5 py-1 text-[#E5C17B]">
               <Timer className="h-3.5 w-3.5 text-[#E5C17B]" />
-              <span className="text-[11px] font-bold tabular-nums text-[#F1E5CC]">
+              <span className="text-[11px] font-bold tabular-nums text-[#FAF4E8]">
                 0:25
               </span>
             </div>
-            <div className="h-1.5 flex-1 overflow-hidden bg-[#29231F]">
-              <div className="h-full w-2/3 bg-[#D5A34A]" />
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#29231F]">
+              <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-[#D5A34A] to-[#C84B31]" />
             </div>
-            <div className="border border-[#E5C17B]/55 bg-[#8F2028]/80 px-2 py-1 text-center">
-              <p className="font-chinese text-[10px] font-bold leading-tight text-[#F1E5CC]">
+            <div className="rounded-xl border border-[#E5C17B]/60 bg-[#8F2028] px-2.5 py-1 text-center">
+              <p className="font-chinese text-[10px] font-bold leading-tight text-[#FAF4E8]">
                 十月十二号
               </p>
               <p className="text-[8px] leading-tight text-[#E5C17B]">shí yuè shí’èr hào</p>
-              <p className="text-[8px] leading-tight text-[#F1E5CC]/80">Oct 12</p>
+              <p className="text-[8px] leading-tight text-[#FAF4E8]/85">Oct 12</p>
             </div>
           </div>
         </div>
@@ -211,20 +212,20 @@ export const GameActivityPreview: React.FC<GameActivityPreviewProps> = React.mem
       return (
         <div className={frameClass} aria-hidden="true">
           <div className="grid grid-cols-3 gap-1.5 text-center">
-            <div className="border border-[#E5C17B]/55 bg-[#182D2B] px-1.5 py-1">
-              <p className="text-[9px] font-semibold text-[#E5C17B]">1. Date</p>
-              <p className="font-chinese text-[10px] leading-tight text-[#F1E5CC]">十月</p>
+            <div className="rounded-xl border border-[#E5C17B]/60 bg-[#1B3A32] px-1.5 py-1.5">
+              <p className="text-[9px] font-bold text-[#E5C17B]">1. Date</p>
+              <p className="font-chinese text-[10px] leading-tight text-[#FAF4E8]">十月</p>
               <p className="text-[8px] leading-tight text-[#E5C17B]/85">shí yuè</p>
             </div>
-            <div className="border border-[#D5A34A]/35 bg-[#10201E] px-1.5 py-1">
-              <p className="text-[9px] font-semibold text-[#F1E5CC]/85">2. Shop</p>
+            <div className="rounded-xl border border-[#D5A34A]/35 bg-[#10201E] px-1.5 py-1.5">
+              <p className="text-[9px] font-bold text-[#FAF4E8]/90">2. Shop</p>
               <p className="font-chinese text-[10px] leading-tight text-[#E5C17B]">买东西</p>
-              <p className="text-[8px] leading-tight text-[#F1E5CC]/75">mǎi dōngxi</p>
+              <p className="text-[8px] leading-tight text-[#FAF4E8]/75">mǎi dōngxi</p>
             </div>
-            <div className="border border-[#D5A34A]/35 bg-[#10201E] px-1.5 py-1">
-              <p className="text-[9px] font-semibold text-[#F1E5CC]/85">3. Call</p>
+            <div className="rounded-xl border border-[#D5A34A]/35 bg-[#10201E] px-1.5 py-1.5">
+              <p className="text-[9px] font-bold text-[#FAF4E8]/90">3. Call</p>
               <p className="font-chinese text-[10px] leading-tight text-[#E5C17B]">手机号</p>
-              <p className="text-[8px] leading-tight text-[#F1E5CC]/75">shǒujī hào</p>
+              <p className="text-[8px] leading-tight text-[#FAF4E8]/75">shǒujī hào</p>
             </div>
           </div>
         </div>
@@ -234,16 +235,16 @@ export const GameActivityPreview: React.FC<GameActivityPreviewProps> = React.mem
       return (
         <div className={frameClass} aria-hidden="true">
           <div className="space-y-1.5">
-            <div className="mr-5 border border-[#D5A34A]/45 bg-[#182D2B] px-2.5 py-1 text-left">
-              <p className="font-chinese text-[11px] font-semibold leading-tight text-[#F1E5CC]">
+            <div className="mr-5 rounded-2xl rounded-tl-md border border-[#D5A34A]/45 bg-[#1B3A32] px-3 py-1.5 text-left">
+              <p className="font-chinese text-[11px] font-semibold leading-tight text-[#FAF4E8]">
                 你会做饭吗？
               </p>
               <p className="text-[8px] leading-tight text-[#E5C17B]">
                 Nǐ huì zuò fàn ma?
               </p>
             </div>
-            <div className="ml-5 border border-[#E5C17B]/65 bg-[#8F2028]/85 px-2.5 py-1 text-right">
-              <p className="font-chinese text-[11px] font-semibold leading-tight text-[#F1E5CC]">
+            <div className="ml-5 rounded-2xl rounded-tr-md border border-[#E5C17B]/65 bg-[#8F2028] px-3 py-1.5 text-right">
+              <p className="font-chinese text-[11px] font-semibold leading-tight text-[#FAF4E8]">
                 我会做一些菜。
               </p>
               <p className="text-[8px] leading-tight text-[#E5C17B]">
@@ -259,18 +260,18 @@ export const GameActivityPreview: React.FC<GameActivityPreviewProps> = React.mem
       return (
         <div className={frameClass} aria-hidden="true">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <span className="flex h-6 w-6 items-center justify-center border border-[#E5C17B]/70 bg-[#8F2028] text-[#F1E5CC]">
-                <Compass className="h-3.5 w-3.5" />
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#E5C17B]/75 bg-[#8F2028] text-[#FAF4E8]">
+                <Compass className="h-4 w-4" />
               </span>
-              <div className="border border-[#E5C17B]/55 bg-[#182D2B] px-2 py-0.5">
-                <p className="font-chinese text-[11px] font-bold leading-tight text-[#F1E5CC]">
+              <div className="rounded-xl border border-[#E5C17B]/55 bg-[#1B3A32] px-2.5 py-1">
+                <p className="font-chinese text-[11px] font-bold leading-tight text-[#FAF4E8]">
                   星期天
                 </p>
                 <p className="text-[8px] leading-tight text-[#E5C17B]">xīngqītiān</p>
               </div>
             </div>
-            <span className="border border-[#D5A34A]/45 bg-[#10201E] px-2 py-1 text-[9px] font-semibold text-[#E5C17B] tabular-nums">
+            <span className="rounded-full border border-[#D5A34A]/50 bg-[#1B3A32] px-3 py-1 text-[9px] font-bold text-[#E5C17B] tabular-nums">
               Find 3 / 5
             </span>
           </div>

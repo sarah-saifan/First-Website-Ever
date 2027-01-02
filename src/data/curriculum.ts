@@ -69,8 +69,8 @@ export interface TrialQuestion {
   promptPinyin?: string;
   audioZh?: string;
   options: TrialOption[];
-  correctOptionId: string;
-  explanation: string;
+  correctOptionId?: string;
+  explanation?: string;
 }
 
 export interface District {
@@ -103,12 +103,12 @@ export interface District {
 }
 
 export const ASSETS = {
-  heroGate: '/src/assets/images/hero_city_gate_1798732960082.jpg',
-  cityPanorama: '/src/assets/images/city_panorama_1798732960196.jpg',
-  courtyard: '/src/assets/images/scene_courtyard_calendar_1798732960144.jpg',
-  kitchen: '/src/assets/images/scene_kitchen_restaurant_1798732961306.jpg',
-  market: '/src/assets/images/scene_night_market_1798732962168.jpg',
-  teahouse: '/src/assets/images/scene_teahouse_bridge_1798732961363.jpg',
+  heroGate: '/src/assets/images/hero_city_gate_1798732960082.webp',
+  cityPanorama: '/src/assets/images/city_panorama_1798732960196.webp',
+  courtyard: '/src/assets/images/scene_courtyard_calendar_1798732960144.webp',
+  kitchen: '/src/assets/images/scene_kitchen_restaurant_1798732961306.webp',
+  market: '/src/assets/images/scene_night_market_1798732962168.webp',
+  teahouse: '/src/assets/images/scene_teahouse_bridge_1798732961363.webp',
 } as const;
 
 export const DISTRICTS: District[] = [
@@ -324,8 +324,6 @@ export const DISTRICTS: District[] = [
           { id: 'b', labelZh: '今天星期几号？', labelPinyin: 'Jīntiān xīngqī jǐ hào?' },
           { id: 'c', labelZh: '今天几号几月？', labelPinyin: 'Jīntiān jǐ hào jǐ yuè?' },
         ],
-        correctOptionId: 'a',
-        explanation: 'Month 几月 (jǐ yuè) precedes date 几号 (jǐ hào).',
       },
       {
         id: 'ct-t2',
@@ -335,8 +333,6 @@ export const DISTRICTS: District[] = [
           { id: 'b', labelZh: '星期天', labelPinyin: 'xīngqītiān' },
           { id: 'c', labelZh: '星期六', labelPinyin: 'xīngqīliù' },
         ],
-        correctOptionId: 'b',
-        explanation: 'Sunday is 星期日 (xīngqīrì) or 星期天 (xīngqītiān); 星期六 (xīngqīliù) is Saturday.',
       },
       {
         id: 'ct-t3',
@@ -348,8 +344,6 @@ export const DISTRICTS: District[] = [
           { id: 'b', labelZh: '星期', labelPinyin: 'xīngqī', labelEn: 'week' },
           { id: 'c', labelZh: '号', labelPinyin: 'hào', labelEn: 'number/date' },
         ],
-        correctOptionId: 'a',
-        explanation: '休息 (xiūxi) means to rest or take the day off.',
       },
     ],
     culturalInsight: {
@@ -562,8 +556,6 @@ export const DISTRICTS: District[] = [
           { id: 'b', labelZh: '我没会做饭。', labelPinyin: 'Wǒ méi huì zuò fàn.' },
           { id: 'c', labelZh: '我会不做饭。', labelPinyin: 'Wǒ huì bú zuò fàn.' },
         ],
-        correctOptionId: 'a',
-        explanation: '会 (huì) is always negated directly with 不 (bù, spoken bú before 4th-tone huì).',
       },
       {
         id: 'kt-t2',
@@ -576,8 +568,6 @@ export const DISTRICTS: District[] = [
           { id: 'b', labelZh: '面条儿', labelPinyin: 'miàntiáor', labelEn: 'Noodles' },
           { id: 'c', labelZh: '包子', labelPinyin: 'bāozi', labelEn: 'Steamed buns' },
         ],
-        correctOptionId: 'b',
-        explanation: '面条儿 (miàntiáor) refers to noodles: 面 (miàn, flour) + 条 (tiáo, long strips) + 儿 (ér).',
       },
       {
         id: 'kt-t3',
@@ -587,8 +577,6 @@ export const DISTRICTS: District[] = [
           { id: 'b', labelZh: '她想买中国面条儿。', labelPinyin: 'Tā xiǎng mǎi Zhōngguó miàntiáor.' },
           { id: 'c', labelZh: '她休息做饺子。', labelPinyin: 'Tā xiūxi zuò jiǎozi.' },
         ],
-        correctOptionId: 'a',
-        explanation: '会 (huì, can) + 做 (zuò, make) + 一些 (yìxiē, some) + 中国菜 (Zhōngguó cài, Chinese dishes).',
       },
     ],
     culturalInsight: {
@@ -830,8 +818,6 @@ export const DISTRICTS: District[] = [
           { id: 'b', labelZh: '那边', labelPinyin: 'nàbiān' },
           { id: 'c', labelZh: '晚饭', labelPinyin: 'wǎnfàn' },
         ],
-        correctOptionId: 'a',
-        explanation: '东西 (dōngxi) literally combines “east” and “west” to mean things or items.',
       },
       {
         id: 'mk-t2',
@@ -841,8 +827,6 @@ export const DISTRICTS: District[] = [
           { id: 'b', labelZh: '去超市买包子', labelPinyin: 'qù chāoshì mǎi bāozi' },
           { id: 'c', labelZh: '超市买去包子', labelPinyin: 'chāoshì mǎi qù bāozi' },
         ],
-        correctOptionId: 'b',
-        explanation: 'Motion + location, 去超市 (qù chāoshì), always precedes the purpose verb, 买包子 (mǎi bāozi).',
       },
       {
         id: 'mk-t3',
@@ -855,8 +839,6 @@ export const DISTRICTS: District[] = [
           { id: 'b', labelEn: 'Milk' },
           { id: 'c', labelEn: 'Noodles' },
         ],
-        correctOptionId: 'b',
-        explanation: '牛 (niú, cow) + 奶 (nǎi, milk) = 牛奶 (niúnǎi, milk).',
       },
     ],
     culturalInsight: {
@@ -1069,8 +1051,6 @@ export const DISTRICTS: District[] = [
           { id: 'b', labelZh: '二', labelPinyin: 'èr' },
           { id: 'c', labelZh: '七', labelPinyin: 'qī' },
         ],
-        correctOptionId: 'a',
-        explanation: '1 is read 幺 (yāo) in phone numbers, room numbers, and codes to avoid confusion with 7, 七 (qī).',
       },
       {
         id: 'th-t2',

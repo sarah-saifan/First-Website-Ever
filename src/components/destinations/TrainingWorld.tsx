@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   Play,
   Star,
+  X,
 } from 'lucide-react';
 import {
   PracticeMistake,
@@ -19,7 +20,6 @@ import {
 import { LESSON_WORLDS } from '../../data/lessonWorlds';
 import { TRAINING_WORLD_ASSETS } from '../../data/trainingWorldAssets';
 import {
-  TrainingJourneyLocationId,
   clearTrainingSession,
   getActivityBestStars,
   loadTrainingWorldState,
@@ -35,32 +35,66 @@ import {
   TrainingWorldSaveState,
 } from '../../data/trainingWorldTypes';
 import { playChime, stopSpeech } from '../../utils/audio';
+import { handleImageLoadError } from '../../utils/imageAssets';
 import { AtmosphereOverlay } from '../AtmosphereOverlay';
 import { ChineseText } from '../ChineseText';
 import { LocationBreadcrumb } from '../LocationBreadcrumb';
-import { MemoryChallengeGame } from '../games/MemoryChallengeGame';
-import { SentenceBuilderGame } from '../games/SentenceBuilderGame';
+import { SceneLoadingState } from '../SceneLoadingState';
 import { StarRow } from '../games/StarRow';
-import { BalloonChallenge } from '../training/balloon/BalloonChallenge';
-import { MysteryBox } from '../training/mysteryBox/MysteryBox';
-import { PhoneChatSimulation } from '../training/phoneChat/PhoneChatSimulation';
-import { PuzzleMaster } from '../training/puzzleMaster/PuzzleMaster';
 import { TrainingScopeControls } from '../training/shared/TrainingScopeControls';
 import { AtelierLandingSection } from '../training/supporting/AtelierLandingSection';
-import { AtelierListeningBench } from '../training/supporting/AtelierListeningBench';
-import { AtelierVocabBench } from '../training/supporting/AtelierVocabBench';
 import { ATELIER_BENCHES, AtelierId } from '../training/supporting/atelierConfig';
-import { HanziWritingPad } from '../training/supporting/HanziWritingPad';
-import { QuickPracticeBench } from '../training/supporting/QuickPracticeBench';
-import { TimeTraveler } from '../training/timeTraveler/TimeTraveler';
+
+const MemoryChallengeGame = lazy(() =>
+  import('../games/MemoryChallengeGame').then((m) => ({ default: m.MemoryChallengeGame }))
+);
+const SentenceBuilderGame = lazy(() =>
+  import('../games/SentenceBuilderGame').then((m) => ({ default: m.SentenceBuilderGame }))
+);
+const BalloonChallenge = lazy(() =>
+  import('../training/balloon/BalloonChallenge').then((m) => ({ default: m.BalloonChallenge }))
+);
+const MysteryBox = lazy(() =>
+  import('../training/mysteryBox/MysteryBox').then((m) => ({ default: m.MysteryBox }))
+);
+const PhoneChatSimulation = lazy(() =>
+  import('../training/phoneChat/PhoneChatSimulation').then((m) => ({
+    default: m.PhoneChatSimulation,
+  }))
+);
+const PuzzleMaster = lazy(() =>
+  import('../training/puzzleMaster/PuzzleMaster').then((m) => ({ default: m.PuzzleMaster }))
+);
+const TimeTraveler = lazy(() =>
+  import('../training/timeTraveler/TimeTraveler').then((m) => ({ default: m.TimeTraveler }))
+);
+const AtelierListeningBench = lazy(() =>
+  import('../training/supporting/AtelierListeningBench').then((m) => ({
+    default: m.AtelierListeningBench,
+  }))
+);
+const AtelierVocabBench = lazy(() =>
+  import('../training/supporting/AtelierVocabBench').then((m) => ({
+    default: m.AtelierVocabBench,
+  }))
+);
+const HanziWritingPad = lazy(() =>
+  import('../training/supporting/HanziWritingPad').then((m) => ({ default: m.HanziWritingPad }))
+);
+const QuickPracticeBench = lazy(() =>
+  import('../training/supporting/QuickPracticeBench').then((m) => ({
+    default: m.QuickPracticeBench,
+  }))
+);
 
 interface TrainingWorldProps {
   muted: boolean;
+  activeActivity: TrainingActivityId | null;
+  atelierScrollNonce?: number;
+  onSelectActivity: (activityId: TrainingActivityId | null) => void;
   onReturnToCity: () => void;
   onMistake?: (mistake: Omit<PracticeMistake, 'id' | 'createdAt' | 'reviewed'>) => void;
   onScoreSaved?: () => void;
-  launchTarget?: { activityId: TrainingJourneyLocationId; nonce: number } | null;
-  onActiveActivityChange?: (activityId: TrainingJourneyLocationId | null) => void;
 }
 
 interface LandmarkConfig {
@@ -180,61 +214,52 @@ const ACTIVITY_TITLES: Record<ActiveViewId, { zh: string; pinyin: string; en: st
 
 export const TrainingWorld: React.FC<TrainingWorldProps> = ({
   muted,
+  activeActivity,
+  atelierScrollNonce = 0,
+  onSelectActivity,
   onReturnToCity,
   onMistake,
   onScoreSaved,
-  launchTarget = null,
-  onActiveActivityChange,
 }) => {
   const [twState, setTwState] = useState<TrainingWorldSaveState>(() => loadTrainingWorldState());
   const [classicScores, setClassicScores] = useState<GameScoresMap>(() => loadGameScores());
-  const [activeId, setActiveId] = useState<ActiveViewId | null>(() => {
-    if (launchTarget && launchTarget.activityId && launchTarget.activityId !== 'atelier') {
-      return launchTarget.activityId as ActiveViewId;
-    }
-    return null;
-  });
   const [hoveredLandmark, setHoveredLandmark] = useState<SignatureActivityId | null>(null);
-  const [focusedLandmark, setFocusedLandmark] = useState<SignatureActivityId>(() => {
-    if (launchTarget && launchTarget.activityId && launchTarget.activityId !== 'atelier') {
-      return launchTarget.activityId as SignatureActivityId;
-    }
-    return 'balloon';
-  });
+  const [focusedLandmark, setFocusedLandmark] = useState<SignatureActivityId | null>(null);
+  const [prevActiveActivity, setPrevActiveActivity] = useState<ActiveViewId | null>(
+    activeActivity
+  );
   const [marketMode, setMarketMode] = useState<'match' | 'memory'>('match');
   const [puzzleMode, setPuzzleMode] = useState<'workshop' | 'classic'>('workshop');
   const atelierSectionRef = useRef<HTMLDivElement | null>(null);
-  const lastLaunchNonceRef = useRef<number | null>(null);
+  const lastAtelierScrollNonceRef = useRef(0);
 
+  // Synchronously clear transient hub preview state whenever the active activity changes
+  // (no delayed useEffect frame where a stale plaque could flash).
+  if (prevActiveActivity !== activeActivity) {
+    setPrevActiveActivity(activeActivity);
+    if (hoveredLandmark !== null) setHoveredLandmark(null);
+    if (focusedLandmark !== null) setFocusedLandmark(null);
+  }
+
+  const activeId = activeActivity;
   const scope = twState.lastScope;
   const difficulty = twState.lastDifficulty;
   const includeExtras = twState.includeOptionalExtras;
 
-  const toJourneyLocationId = (id: ActiveViewId | null): TrainingJourneyLocationId | null => {
-    if (!id) return null;
-    return WORLD_LANDMARKS.some((l) => l.id === id) ? (id as SignatureActivityId) : 'atelier';
-  };
-
   useEffect(() => {
-    onActiveActivityChange?.(toJourneyLocationId(activeId));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeId]);
-
-  useEffect(() => {
-    if (!launchTarget || lastLaunchNonceRef.current === launchTarget.nonce) return;
-    lastLaunchNonceRef.current = launchTarget.nonce;
-    stopSpeech();
-    if (launchTarget.activityId === 'atelier') {
-      setActiveId(null);
-      window.setTimeout(() => {
-        atelierSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 120);
+    if (
+      !atelierScrollNonce ||
+      atelierScrollNonce === lastAtelierScrollNonceRef.current ||
+      activeId !== null
+    ) {
       return;
     }
-    setActiveId(launchTarget.activityId);
-    setFocusedLandmark(launchTarget.activityId);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [launchTarget]);
+    lastAtelierScrollNonceRef.current = atelierScrollNonce;
+    const rafId = window.requestAnimationFrame(() => {
+      atelierSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [atelierScrollNonce, activeId]);
 
   const scopedLessons = useMemo(
     () => (scope === 'mixed' ? (['lesson-5', 'lesson-6'] as const) : ([scope] as const)),
@@ -296,17 +321,18 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
   const handleLaunch = (id: ActiveViewId) => {
     stopSpeech();
     playChime('enter', muted);
-    setActiveId(id);
-    if (WORLD_LANDMARKS.some((l) => l.id === id)) {
-      setFocusedLandmark(id as SignatureActivityId);
-    }
+    setHoveredLandmark(null);
+    setFocusedLandmark(null);
+    onSelectActivity(id);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleBackToHub = () => {
     stopSpeech();
     playChime('select', muted);
-    setActiveId(null);
+    setHoveredLandmark(null);
+    setFocusedLandmark(null);
+    onSelectActivity(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -314,9 +340,12 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
     updateSettings({ lastDifficulty: next });
   };
 
-  const activeLandmarkId = hoveredLandmark ?? focusedLandmark;
-  const activeLandmark =
-    WORLD_LANDMARKS.find((l) => l.id === activeLandmarkId) ?? WORLD_LANDMARKS[0];
+  const activeLandmarkId: SignatureActivityId | null = activeId
+    ? null
+    : hoveredLandmark ?? focusedLandmark;
+  const activeLandmark = activeLandmarkId
+    ? WORLD_LANDMARKS.find((l) => l.id === activeLandmarkId) ?? null
+    : null;
   const classicStats = computeLanternSquareStars(classicScores);
   const signatureStars = WORLD_LANDMARKS.reduce(
     (sum, l) => sum + getActivityBestStars(twState.bestResults, l.id),
@@ -496,6 +525,16 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
               </div>
             )}
 
+            <Suspense
+              fallback={
+                <SceneLoadingState
+                  compact
+                  zh={activeMeta?.zh ?? '演练天地'}
+                  pinyin={activeMeta?.pinyin ?? 'Yǎnliàn Tiāndì'}
+                  en={`Loading ${activeMeta?.en ?? 'activity'}…`}
+                />
+              }
+            >
             {activeId === 'balloon' && (
               <BalloonChallenge
                 key={`balloon-${scope}-${difficulty}-${includeExtras}`}
@@ -660,6 +699,7 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
                 onNextDifficulty={handleNextDifficulty}
               />
             )}
+            </Suspense>
           </div>
         </div>
       ) : (
@@ -668,11 +708,25 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
           {/* Hero Panoramic Interactive Map (Desktop Full-Stage) */}
           <div className="relative w-full overflow-hidden bg-[#10201E]">
             {/* Desktop Interactive Landmark Map */}
-            <div className="relative hidden w-full lg:block lg:min-h-[680px] xl:min-h-[760px]">
+            <div
+              className="relative hidden w-full lg:block lg:min-h-[680px] xl:min-h-[760px]"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) {
+                  setHoveredLandmark(null);
+                  setFocusedLandmark(null);
+                }
+              }}
+            >
               <img
                 src={TRAINING_WORLD_ASSETS.worldPanorama}
                 alt="Hand-painted panoramic Chinese training sanctuary featuring six interactive destinations connected by stone pathways and an arched bridge"
                 referrerPolicy="no-referrer"
+                decoding="async"
+                onError={handleImageLoadError}
+                onClick={() => {
+                  setHoveredLandmark(null);
+                  setFocusedLandmark(null);
+                }}
                 className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700"
                 style={{
                   transform: hoveredLandmark ? 'scale(1.018)' : 'scale(1)',
@@ -844,76 +898,92 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
                 );
               })}
 
-              {/* Anchored Bottom Lacquer Destination Plaque */}
-              <div className="absolute inset-x-0 bottom-0 z-20 mx-auto max-w-[1400px] px-8 pb-7">
-                <div className="lacquer-surface imperial-shadow grid items-center gap-6 border border-[#D5A34A]/45 p-5 backdrop-blur-md grid-cols-[200px_1fr_auto]">
-                  <div className="relative h-28 overflow-hidden border border-[#D5A34A]/40 bg-[#10201E]">
-                    <img
-                      src={activeLandmark.previewImage}
-                      alt={activeLandmark.en}
-                      referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover transition-transform duration-500"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent"
-                    />
-                    <span className="absolute bottom-2 left-2.5 text-[10px] font-semibold text-[#E5C17B]">
-                      {activeLandmark.zoneLabel}
-                    </span>
-                  </div>
+              {/* Anchored Bottom Lacquer Destination Plaque — only shown when a landmark is hovered or focused */}
+              {activeLandmark && (
+                <div className="absolute inset-x-0 bottom-0 z-20 mx-auto max-w-[1400px] px-8 pb-7">
+                  <div className="lacquer-surface imperial-shadow relative grid items-center gap-6 border border-[#D5A34A]/45 p-5 pr-12 backdrop-blur-md grid-cols-[200px_1fr_auto]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHoveredLandmark(null);
+                        setFocusedLandmark(null);
+                      }}
+                      aria-label="Close landmark preview"
+                      className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center border border-[#D5A34A]/35 bg-[#10201E]/75 text-[#E5C17B] transition-colors hover:border-[#E5C17B] hover:bg-[#8F2028] hover:text-[#F1E5CC]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
 
-                  <div className="min-w-0 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#E5C17B]/90">
-                      <span>{activeLandmark.subtitle}</span>
-                      {twState.sessions[activeLandmark.id] && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-semibold text-[#E5C17B]">
-                            Saved: {twState.sessions[activeLandmark.id]?.progressLabel}
-                          </span>
-                        </>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-baseline gap-4">
-                      <ChineseText
-                        as="h2"
-                        zh={activeLandmark.zh}
-                        pinyin={activeLandmark.pinyin}
-                        size="lg"
-                        tone="light"
-                        align="left"
-                        zhClassName="text-2xl leading-none"
-                        pinyinClassName="text-xs text-[#E5C17B] mt-1"
+                    <div className="relative h-28 overflow-hidden border border-[#D5A34A]/40 bg-[#10201E]">
+                      <img
+                        src={activeLandmark.previewImage}
+                        alt={activeLandmark.en}
+                        referrerPolicy="no-referrer"
+                        decoding="async"
+                        onError={handleImageLoadError}
+                        className="h-full w-full object-cover transition-transform duration-500"
                       />
-                      <span className="font-display text-lg font-semibold tracking-[0.06em] text-[#F1E5CC]">
-                        {activeLandmark.en}
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent"
+                      />
+                      <span className="absolute bottom-2 left-2.5 text-[10px] font-semibold text-[#E5C17B]">
+                        {activeLandmark.zoneLabel}
                       </span>
-                      <StarRow
-                        stars={getActivityBestStars(twState.bestResults, activeLandmark.id)}
-                        size="sm"
-                      />
                     </div>
 
-                    <p className="max-w-2xl text-xs leading-relaxed text-[#F1E5CC]/84 md:text-sm">
-                      {activeLandmark.description}
-                    </p>
-                  </div>
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#E5C17B]/90">
+                        <span>{activeLandmark.subtitle}</span>
+                        {twState.sessions[activeLandmark.id] && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-semibold text-[#E5C17B]">
+                              Saved: {twState.sessions[activeLandmark.id]?.progressLabel}
+                            </span>
+                          </>
+                        )}
+                      </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleLaunch(activeLandmark.id)}
-                    className="group inline-flex min-h-[48px] shrink-0 items-center gap-2.5 border border-[#E5C17B]/85 bg-[#8F2028] px-6 py-3 text-xs font-semibold tracking-[0.14em] text-[#F1E5CC] transition-colors hover:bg-[#A92831] whitespace-nowrap"
-                  >
-                    <Play className="h-3.5 w-3.5 fill-current text-[#E5C17B]" />
-                    <span>
-                      {twState.sessions[activeLandmark.id] ? 'Resume' : 'Enter'} {activeLandmark.en}
-                    </span>
-                    <ArrowRight className="h-3.5 w-3.5 text-[#E5C17B] transition-transform group-hover:translate-x-0.5" />
-                  </button>
+                      <div className="flex flex-wrap items-baseline gap-4">
+                        <ChineseText
+                          as="h2"
+                          zh={activeLandmark.zh}
+                          pinyin={activeLandmark.pinyin}
+                          size="lg"
+                          tone="light"
+                          align="left"
+                          zhClassName="text-2xl leading-none"
+                          pinyinClassName="text-xs text-[#E5C17B] mt-1"
+                        />
+                        <span className="font-display text-lg font-semibold tracking-[0.06em] text-[#F1E5CC]">
+                          {activeLandmark.en}
+                        </span>
+                        <StarRow
+                          stars={getActivityBestStars(twState.bestResults, activeLandmark.id)}
+                          size="sm"
+                        />
+                      </div>
+
+                      <p className="max-w-2xl text-xs leading-relaxed text-[#F1E5CC]/84 md:text-sm">
+                        {activeLandmark.description}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleLaunch(activeLandmark.id)}
+                      className="group inline-flex min-h-[48px] shrink-0 items-center gap-2.5 border border-[#E5C17B]/85 bg-[#8F2028] px-6 py-3 text-xs font-semibold tracking-[0.14em] text-[#F1E5CC] transition-colors hover:bg-[#A92831] whitespace-nowrap"
+                    >
+                      <Play className="h-3.5 w-3.5 fill-current text-[#E5C17B]" />
+                      <span>
+                        {twState.sessions[activeLandmark.id] ? 'Resume' : 'Enter'} {activeLandmark.en}
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5 text-[#E5C17B] transition-transform group-hover:translate-x-0.5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Mobile & Tablet Illustrated World Experience (Dedicated Touch Layout) */}
@@ -923,6 +993,8 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
                   src={TRAINING_WORLD_ASSETS.worldPanorama}
                   alt="Panoramic Chinese training sanctuary"
                   referrerPolicy="no-referrer"
+                  decoding="async"
+                  onError={handleImageLoadError}
                   className="h-full w-full object-cover object-center"
                 />
                 <div
@@ -969,6 +1041,9 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
                           src={landmark.previewImage}
                           alt={landmark.en}
                           referrerPolicy="no-referrer"
+                          loading="lazy"
+                          decoding="async"
+                          onError={handleImageLoadError}
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
                         <div

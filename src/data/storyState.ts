@@ -46,7 +46,7 @@ export interface L6StoryState {
 export const STORY_STORAGE_KEY = 'zhongguo_zhilv_l6_story_v1';
 
 export const TRAVELER_AVATAR = {
-  portraitUrl: '/src/assets/images/char_traveler_avatar_1798739049156.jpg',
+  portraitUrl: '/src/assets/images/char_traveler_avatar_1798739049156.webp',
   zh: '旅人',
   pinyin: 'Lǚrén',
   en: 'Traveler (You)',

@@ -68,7 +68,7 @@ export const STREET_LAYOUT: WorldSceneLayout = {
       zh: '林先生',
       pinyin: 'Lín xiānsheng',
       en: 'Mr. Lin',
-      portraitUrl: '/src/assets/images/char_lin_xiansheng_1798734761184.jpg',
+      portraitUrl: '/src/assets/images/char_lin_xiansheng_1798734761184.webp',
     },
     {
       id: 'door-supermarket',
@@ -93,7 +93,7 @@ export const STREET_LAYOUT: WorldSceneLayout = {
       zh: '李敏',
       pinyin: 'Lǐ Mǐn',
       en: 'Li Min',
-      portraitUrl: '/src/assets/images/char_li_min_1798734761728.jpg',
+      portraitUrl: '/src/assets/images/char_li_min_1798734761728.webp',
     },
     {
       id: 'prop-notice',
@@ -179,7 +179,7 @@ export const SUPERMARKET_LAYOUT: WorldSceneLayout = {
       zh: '陈阿姨',
       pinyin: 'Chén āyí',
       en: 'Auntie Chen',
-      portraitUrl: '/src/assets/images/char_chen_ayi_1798734762389.jpg',
+      portraitUrl: '/src/assets/images/char_chen_ayi_1798734762389.webp',
     },
     {
       id: 'prop-sign',

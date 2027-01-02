@@ -702,32 +702,46 @@ export const TimedMissionGame: React.FC<TimedMissionGameProps> = ({
       )}
 
       {/* Body */}
-      <div className="silk-surface p-6 md:p-8 space-y-6">
+      <div className="rounded-b-3xl bg-[#FAF4E8] p-6 md:p-8 space-y-6">
         {!done && round ? (
           !started ? (
-            <div className="flex flex-col items-center space-y-4 py-6 text-center">
-              <span className="flex h-14 w-14 items-center justify-center border border-[#8F2028]/55 bg-[#8F2028] text-[#E5C17B]">
-                <Timer className="h-6 w-6" />
+            <div className="mx-auto flex max-w-xl flex-col items-center space-y-5 py-4 text-center">
+              <span className="flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[#E5C17B] bg-[#8F2028] text-[#E5C17B] shadow-md">
+                <Timer className="h-7 w-7" />
               </span>
-              <ChineseText
-                zh={round.promptZh}
-                pinyin={round.promptPinyin}
-                size="lg"
-                tone="dark"
-                align="center"
-              />
-              <p className="max-w-lg text-xs leading-relaxed text-[#29231F]/78 md:text-sm">
-                <AnnotatedProse text={round.promptEn} tone="dark" />
-              </p>
-              <p className="max-w-md text-xs text-[#29231F]/72">
-                {mode === 'challenge'
-                  ? `Challenge Mode · ${rounds.length} timed rounds (${round.timeLimitSec}s for Round 1).`
-                  : `Study Mode · Pinyin & audio guides enabled (unscored).`}
-              </p>
+              <div className="space-y-2">
+                <ChineseText
+                  zh={round.promptZh}
+                  pinyin={round.promptPinyin}
+                  size="lg"
+                  tone="dark"
+                  align="center"
+                />
+                <p className="text-sm font-medium leading-relaxed text-[#29231F]/85">
+                  <AnnotatedProse text={round.promptEn} tone="dark" />
+                </p>
+              </div>
+              <div className="grid w-full gap-2 sm:grid-cols-3">
+                {[
+                  'Timer waits until Start',
+                  `${rounds.length} quick rounds`,
+                  'Pause anytime',
+                ].map((tip, i) => (
+                  <div
+                    key={tip}
+                    className="flex items-center justify-center gap-2 rounded-2xl border border-[#D5A34A]/40 bg-[#FFFDF8] px-3 py-2 text-xs font-semibold text-[#182D2B]"
+                  >
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1B4332] text-[10px] font-bold text-[#FAF4E8]">
+                      {i + 1}
+                    </span>
+                    <span>{tip}</span>
+                  </div>
+                ))}
+              </div>
               <button
                 type="button"
                 onClick={handleStart}
-                className="inline-flex items-center gap-2 bg-[#8F2028] px-7 py-3.5 text-xs font-semibold tracking-[0.16em] text-[#F1E5CC] transition-transform hover:scale-[1.02] hover:bg-[#A92831]"
+                className="inline-flex min-h-[50px] items-center gap-2.5 rounded-2xl border-2 border-[#E5C17B] bg-[#8F2028] px-8 py-3 text-sm font-bold text-[#FAF4E8] shadow-lg transition-transform hover:scale-[1.02] hover:bg-[#A92831]"
               >
                 <Play className="h-4 w-4 fill-current text-[#E5C17B]" />
                 <span>Start Timed Challenge</span>
@@ -890,7 +904,7 @@ export const TimedMissionGame: React.FC<TimedMissionGameProps> = ({
                         pinyinClassName="text-[10px] text-[#8F5B1F]"
                       />
                     </div>
-                    <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-8">
                       {round.days.map((d) => {
                         const active = selDay === d;
                         const showZhGuide = mode === 'study' || result !== null;

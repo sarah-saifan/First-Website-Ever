@@ -1,0 +1,142 @@
+{
+  "entities": {
+    "FinalQuizSubmission": {
+      "title": "Final Quiz Submission (Private)",
+      "description": "Immutable student final quiz record keyed by normalized university student ID. Strictly restricted to verified Teacher/Admin reads.",
+      "type": "object",
+      "properties": {
+        "universityId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9_-]+$",
+          "description": "Normalized university student ID matching the document ID."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Student full name."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Number of correct answers achieved."
+        },
+        "maxScore": {
+          "type": "integer",
+          "description": "Total number of questions on the final quiz."
+        },
+        "percentage": {
+          "type": "integer",
+          "description": "Rounded score percentage from 0 to 100."
+        },
+        "completionSeconds": {
+          "type": "integer",
+          "description": "Elapsed completion time in seconds."
+        },
+        "attemptStatus": {
+          "type": "string",
+          "enum": ["completed"],
+          "description": "Terminal attempt status."
+        },
+        "publicEntryId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Document ID of the paired PII-free public leaderboard entry."
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server submission timestamp."
+        }
+      },
+      "required": [
+        "universityId",
+        "fullName",
+        "score",
+        "maxScore",
+        "percentage",
+        "completionSeconds",
+        "attemptStatus",
+        "publicEntryId",
+        "submittedAt"
+      ]
+    },
+    "FinalQuizPublicEntry": {
+      "title": "Final Quiz Public Leaderboard Entry",
+      "description": "PII-free leaderboard record for students. Explicitly forbids universityId or private contact fields.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Student name shown on the public leaderboard."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Number of correct answers achieved."
+        },
+        "maxScore": {
+          "type": "integer",
+          "description": "Total number of questions on the final quiz."
+        },
+        "percentage": {
+          "type": "integer",
+          "description": "Rounded score percentage from 0 to 100."
+        },
+        "completionSeconds": {
+          "type": "integer",
+          "description": "Elapsed completion time in seconds."
+        },
+        "attemptStatus": {
+          "type": "string",
+          "enum": ["completed"],
+          "description": "Terminal attempt status."
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server submission timestamp."
+        }
+      },
+      "required": [
+        "displayName",
+        "score",
+        "maxScore",
+        "percentage",
+        "completionSeconds",
+        "attemptStatus",
+        "submittedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "Admin Record",
+      "description": "Optional allowlist document granting Teacher/Admin read access to private quiz submissions.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["teacher", "admin"]
+        }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/finalQuizSubmissions/{universityId}": {
+      "schema": { "$ref": "#/entities/FinalQuizSubmission" },
+      "description": "Private immutable final quiz records keyed by normalized university student ID. Readable only by verified Teacher/Admin accounts."
+    },
+    "/finalQuizPublic/{publicEntryId}": {
+      "schema": { "$ref": "#/entities/FinalQuizPublicEntry" },
+      "description": "Public leaderboard entries containing no university student IDs or private identifiers."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin allowlist (managed only via console/server)."
+    }
+  }
+}

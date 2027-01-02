@@ -65,15 +65,15 @@ export const TextbookVocabSection: React.FC<TextbookVocabSectionProps> = ({
 
       {/* Objectives & Warm-up Bar */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="border border-[#D5A34A]/40 bg-[#10201E]/75 p-5">
-          <p className="text-[11px] font-semibold tracking-[0.16em] text-[#E5C17B] uppercase">
+        <div className="rounded-3xl border border-[#D5A34A]/40 bg-[#10201E]/78 p-5 shadow-lg">
+          <p className="text-xs font-semibold text-[#E5C17B]">
             Lesson Objectives · Original Textbook
           </p>
           <ul className="mt-3 space-y-2 text-xs leading-relaxed text-[#F1E5CC]/88">
             {data.objectives.map((obj, idx) => (
               <li key={obj.id} className="flex gap-2.5">
-                <span className="mt-0.5 font-semibold text-[#E5C17B] tabular-nums">
-                  {idx + 1}.
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E5C17B]/20 text-[11px] font-bold text-[#E5C17B] tabular-nums">
+                  {idx + 1}
                 </span>
                 <span>
                   <AnnotatedProse text={obj.en} tone="light" />
@@ -83,9 +83,9 @@ export const TextbookVocabSection: React.FC<TextbookVocabSectionProps> = ({
           </ul>
         </div>
 
-        <div className="border border-[#D5A34A]/40 bg-[#10201E]/75 p-5 space-y-3">
+        <div className="space-y-3 rounded-3xl border border-[#D5A34A]/40 bg-[#10201E]/78 p-5 shadow-lg">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] font-semibold tracking-[0.16em] text-[#E5C17B] uppercase">
+            <p className="text-xs font-semibold text-[#E5C17B]">
               Warm-Up · {data.warmup.instructionEn}
             </p>
           </div>
@@ -95,9 +95,11 @@ export const TextbookVocabSection: React.FC<TextbookVocabSectionProps> = ({
                 key={w.id}
                 type="button"
                 onClick={() => speakMandarin(w.zh, muted)}
-                className="flex flex-col items-start gap-1 border border-[#D5A34A]/35 bg-[#182D2B]/70 px-3 py-2.5 text-left transition-colors hover:border-[#E5C17B]"
+                className="flex flex-col items-start gap-1 rounded-2xl border border-[#D5A34A]/35 bg-[#182D2B]/75 px-3 py-2.5 text-left transition-all hover:-translate-y-0.5 hover:border-[#E5C17B]"
               >
-                <span className="text-[10px] font-semibold text-[#E5C17B]">{w.letter}</span>
+                <span className="rounded-full bg-[#E5C17B]/18 px-2 py-0.5 text-[10px] font-semibold text-[#E5C17B]">
+                  {w.letter}
+                </span>
                 <ChineseText
                   zh={w.zh}
                   pinyin={w.pinyin}
@@ -122,11 +124,15 @@ export const TextbookVocabSection: React.FC<TextbookVocabSectionProps> = ({
           return (
             <article
               key={entry.id}
-              className="silk-surface flex flex-col justify-between border border-[#D5A34A]/50 p-4 shadow-md"
+              className={`flex flex-col justify-between rounded-3xl border bg-[#FAF4E8] p-5 shadow-md transition-all ${
+                isMastered
+                  ? 'border-[#2D6A4F]/55 ring-1 ring-[#2D6A4F]/25'
+                  : 'border-[#D5A34A]/45 hover:border-[#D5A34A]'
+              }`}
             >
               <div>
-                <div className="flex items-center justify-between gap-2 pb-2">
-                  <span className="text-[10px] font-semibold tracking-[0.12em] text-[#182D2B]/75 uppercase">
+                <div className="flex items-center justify-between gap-2 pb-2.5">
+                  <span className="rounded-full bg-[#182D2B]/8 px-2.5 py-0.5 text-[10px] font-semibold text-[#182D2B]/80">
                     {entry.textRef} · {entry.partOfSpeech}
                   </span>
                 </div>
@@ -146,18 +152,18 @@ export const TextbookVocabSection: React.FC<TextbookVocabSectionProps> = ({
                     type="button"
                     onClick={() => speakMandarin(entry.hanzi, muted)}
                     aria-label={`Play pronunciation for ${entry.hanzi}`}
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center border transition-colors ${
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border shadow-sm transition-colors ${
                       isLesson6
-                        ? 'border-[#8F2028]/35 text-[#8F2028] hover:bg-[#8F2028] hover:text-[#F1E5CC]'
-                        : 'border-[#182D2B]/35 text-[#182D2B] hover:bg-[#182D2B] hover:text-[#F1E5CC]'
+                        ? 'border-[#8F2028]/35 bg-[#FFFDF8] text-[#8F2028] hover:bg-[#8F2028] hover:text-[#FAF4E8]'
+                        : 'border-[#182D2B]/30 bg-[#FFFDF8] text-[#182D2B] hover:bg-[#182D2B] hover:text-[#FAF4E8]'
                     }`}
                   >
-                    <Volume2 className="h-3.5 w-3.5" />
+                    <Volume2 className="h-4 w-4" />
                   </button>
                 </div>
 
                 {entry.exampleZh && entry.examplePinyin && (
-                  <div className="mt-3 flex items-start justify-between gap-2 border-t border-[#29231F]/12 pt-3">
+                  <div className="mt-3.5 flex items-start justify-between gap-2 rounded-2xl border border-[#D5A34A]/25 bg-[#F4EAD5]/70 p-3">
                     <ChineseText
                       zh={entry.exampleZh}
                       pinyin={entry.examplePinyin}
@@ -173,28 +179,28 @@ export const TextbookVocabSection: React.FC<TextbookVocabSectionProps> = ({
                       type="button"
                       onClick={() => speakMandarin(entry.exampleZh!, muted)}
                       aria-label={`Play example sentence ${entry.exampleZh}`}
-                      className="shrink-0 p-1 text-[#8F2028]/75 hover:bg-[#8F2028]/10"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FFFDF8] text-[#8F2028]/80 shadow-sm hover:bg-[#8F2028] hover:text-[#FAF4E8]"
                     >
-                      <Volume2 className="h-3 w-3" />
+                      <Volume2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 )}
               </div>
 
-              <div className="mt-3 flex justify-end">
+              <div className="mt-4 flex justify-end">
                 <button
                   type="button"
                   onClick={() => {
                     onToggleMastered(entry.id);
                     playChime('select', muted);
                   }}
-                  className={`inline-flex items-center gap-1 border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                     isMastered
-                      ? 'border-[#8F2028] bg-[#8F2028] text-[#F1E5CC]'
-                      : 'border-[#29231F]/25 bg-white/60 text-[#29231F] hover:border-[#8F2028]'
+                      ? 'border-[#2D6A4F] bg-[#2D6A4F] text-[#FAF4E8]'
+                      : 'border-[#29231F]/20 bg-[#FFFDF8] text-[#29231F] hover:border-[#8F2028]'
                   }`}
                 >
-                  {isMastered && <Check className="h-3 w-3 text-[#E5C17B]" />}
+                  {isMastered && <Check className="h-3.5 w-3.5 text-[#E5C17B]" />}
                   <span>{isMastered ? 'Mastered' : 'Mark Mastered'}</span>
                 </button>
               </div>
@@ -299,13 +305,13 @@ export const TextbookTextsReader: React.FC<TextbookTextsReaderProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <SourceBadge kind="original" tone="light" label={data.sourceLabel} />
-          <span className="border border-[#D5A34A]/35 bg-[#10201E]/75 px-2 py-0.5 text-[10px] font-medium text-[#E5C17B]">
+          <span className="rounded-full border border-[#D5A34A]/35 bg-[#10201E]/75 px-3 py-1 text-[11px] font-medium text-[#E5C17B]">
             Audio Track {currentText.audioTrack}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 border border-[#D5A34A]/35 bg-[#10201E]/85 p-1">
+          <div className="flex items-center gap-1 rounded-2xl border border-[#D5A34A]/35 bg-[#10201E]/85 p-1">
             {data.texts.map((t, idx) => (
               <button
                 key={t.id}
@@ -317,9 +323,9 @@ export const TextbookTextsReader: React.FC<TextbookTextsReaderProps> = ({
                   setSelectedTextIdx(idx);
                   playChime('select', muted);
                 }}
-                className={`px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                className={`min-h-[38px] rounded-xl px-4 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                   selectedTextIdx === idx
-                    ? 'bg-[#182D2B] text-[#E5C17B] border border-[#E5C17B]/50'
+                    ? 'border border-[#E5C17B]/50 bg-[#182D2B] text-[#E5C17B] shadow-sm'
                     : 'text-[#F1E5CC]/75 hover:text-[#F1E5CC]'
                 }`}
               >
@@ -331,7 +337,7 @@ export const TextbookTextsReader: React.FC<TextbookTextsReaderProps> = ({
           <button
             type="button"
             onClick={handleTogglePlayAll}
-            className="inline-flex items-center gap-2 border border-[#E5C17B]/80 bg-[#8F2028] px-4 py-2 text-xs font-semibold text-[#F1E5CC] hover:bg-[#A92831] whitespace-nowrap"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-2xl border border-[#E5C17B]/75 bg-[#8F2028] px-4 py-2 text-xs font-semibold text-[#FAF4E8] shadow-sm transition-colors hover:bg-[#A92831] whitespace-nowrap"
           >
             {activeLineIdx !== null ? (
               <>
@@ -349,7 +355,7 @@ export const TextbookTextsReader: React.FC<TextbookTextsReaderProps> = ({
       </div>
 
       {/* Setting Card */}
-      <div className="border border-[#D5A34A]/45 bg-[#10201E]/82 p-5 space-y-2.5">
+      <div className="space-y-2.5 rounded-3xl border border-[#D5A34A]/45 bg-[#10201E]/82 p-5 shadow-lg">
         <ChineseText
           zh={currentText.settingZh}
           pinyin={currentText.settingPinyin}
@@ -359,7 +365,7 @@ export const TextbookTextsReader: React.FC<TextbookTextsReaderProps> = ({
           align="left"
           pinyinClassName="text-xs text-[#E5C17B]"
         />
-        <p className="text-xs text-[#F1E5CC]/72">
+        <p className="text-xs text-[#F1E5CC]/75">
           <span className="font-semibold text-[#E5C17B]">Instruction:</span>{' '}
           {currentText.instructionEn} · {currentText.roleplayInstructionEn}
         </p>
@@ -376,27 +382,37 @@ export const TextbookTextsReader: React.FC<TextbookTextsReaderProps> = ({
               className={`flex ${isEven ? 'justify-start' : 'justify-end'}`}
             >
               <div
-                className={`flex w-full max-w-2xl items-start gap-4 border p-4 transition-[border-color,background-color,box-shadow] md:p-5 ${
+                className={`flex w-full max-w-2xl items-start gap-4 border p-4 transition-all md:p-5 ${
+                  isEven
+                    ? 'rounded-3xl rounded-bl-md'
+                    : 'rounded-3xl rounded-br-md'
+                } ${
                   isActive
-                    ? 'border-[#E5C17B] bg-[#F1E5CC] shadow-[0_12px_28px_rgba(0,0,0,0.45)]'
+                    ? 'border-[#E5C17B] bg-[#FFFDF8] shadow-[0_12px_28px_rgba(0,0,0,0.4)] ring-2 ring-[#E5C17B]/50'
                     : isEven
-                    ? 'border-[#D5A34A]/45 bg-[#F1E5CC]/95'
-                    : 'border-[#D5A34A]/45 bg-[#EDE0C6]/95'
+                    ? 'border-[#2D6A4F]/35 bg-[#EEF4EE]'
+                    : 'border-[#D5A34A]/45 bg-[#FAF4E8]'
                 }`}
               >
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <ChineseText
-                      zh={line.speakerZh}
-                      pinyin={line.speakerPinyin}
-                      en={line.speakerEn}
-                      size="xs"
-                      tone="dark"
-                      align="left"
-                      zhClassName="text-xs font-bold text-[#8F2028]"
-                      pinyinClassName="text-[10px] text-[#8F5B1F]"
-                      enClassName="text-[10px] text-[#29231F]/65"
-                    />
+                    <span
+                      className={`inline-block rounded-full px-2.5 py-0.5 ${
+                        isEven ? 'bg-[#2D6A4F]/12' : 'bg-[#8F2028]/10'
+                      }`}
+                    >
+                      <ChineseText
+                        zh={line.speakerZh}
+                        pinyin={line.speakerPinyin}
+                        en={line.speakerEn}
+                        size="xs"
+                        tone="dark"
+                        align="left"
+                        zhClassName={`text-xs font-bold ${isEven ? 'text-[#1B4332]' : 'text-[#8F2028]'}`}
+                        pinyinClassName="text-[10px] text-[#8F5B1F]"
+                        enClassName="text-[10px] text-[#29231F]/65"
+                      />
+                    </span>
                   </div>
 
                   <ChineseText
@@ -418,10 +434,10 @@ export const TextbookTextsReader: React.FC<TextbookTextsReaderProps> = ({
                     speakMandarin(line.zh, muted);
                   }}
                   aria-label={`Play line ${idx + 1}: ${line.zh}`}
-                  className={`mt-1 flex h-10 w-10 shrink-0 items-center justify-center border transition-colors ${
+                  className={`mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border shadow-sm transition-colors ${
                     isActive
-                      ? 'border-[#8F2028] bg-[#8F2028] text-[#F1E5CC]'
-                      : 'border-[#8F2028]/35 bg-white/60 text-[#8F2028] hover:bg-[#8F2028] hover:text-[#F1E5CC]'
+                      ? 'border-[#8F2028] bg-[#8F2028] text-[#FAF4E8]'
+                      : 'border-[#8F2028]/30 bg-[#FFFDF8] text-[#8F2028] hover:bg-[#8F2028] hover:text-[#FAF4E8]'
                   }`}
                 >
                   <Volume2 className="h-4 w-4" />
@@ -434,8 +450,8 @@ export const TextbookTextsReader: React.FC<TextbookTextsReaderProps> = ({
 
       {/* Interactive Listening Questions */}
       {currentText.listeningQuestions && currentText.listeningQuestions.length > 0 && (
-        <div className="silk-surface border border-[#D5A34A]/55 p-5 md:p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#29231F]/12 pb-3">
+        <div className="space-y-5 rounded-3xl border border-[#D5A34A]/50 bg-[#FAF4E8] p-5 shadow-xl md:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#29231F]/10 pb-3">
             <div>
               <SourceBadge kind="original" label="Textbook Listening Check" />
               <p className="mt-1.5 text-xs text-[#29231F]/75">
@@ -445,7 +461,7 @@ export const TextbookTextsReader: React.FC<TextbookTextsReaderProps> = ({
             <button
               type="button"
               onClick={() => setListeningAnswers({})}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#29231F]/70 hover:text-[#8F2028]"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#29231F]/15 bg-[#FFFDF8] px-3 py-1.5 text-xs font-semibold text-[#29231F]/75 hover:border-[#8F2028] hover:text-[#8F2028]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Reset</span>
@@ -458,7 +474,7 @@ export const TextbookTextsReader: React.FC<TextbookTextsReaderProps> = ({
               return (
                 <div
                   key={q.id}
-                  className="border border-[#29231F]/15 bg-white/65 p-4 space-y-3"
+                  className="space-y-3 rounded-2xl border border-[#D5A34A]/30 bg-[#FFFDF8] p-4 shadow-sm"
                 >
                   {q.promptZh && q.promptPinyin ? (
                     <ChineseText
@@ -479,13 +495,13 @@ export const TextbookTextsReader: React.FC<TextbookTextsReaderProps> = ({
                       const isPicked = chosen === opt.id;
                       const isRight = opt.id === q.correctOptionId;
                       let cls =
-                        'border-[#29231F]/20 bg-white hover:border-[#8F2028] text-[#29231F]';
+                        'border-[#D5A34A]/30 bg-white hover:border-[#8F2028] text-[#29231F]';
                       if (chosen && isRight) {
-                        cls = 'border-[#182D2B] bg-[#182D2B] text-[#F1E5CC]';
+                        cls = 'border-[#2D6A4F] bg-[#182D2B] text-[#FAF4E8]';
                       } else if (isPicked && !isRight) {
                         cls = 'border-[#8F2028] bg-[#8F2028]/12 text-[#8F2028]';
                       } else if (chosen) {
-                        cls = 'border-[#29231F]/10 bg-white/45 opacity-60 text-[#29231F]';
+                        cls = 'border-[#29231F]/10 bg-[#F4EAD5]/50 opacity-60 text-[#29231F]';
                       }
 
                       return (
@@ -494,7 +510,7 @@ export const TextbookTextsReader: React.FC<TextbookTextsReaderProps> = ({
                           type="button"
                           disabled={Boolean(chosen)}
                           onClick={() => handleAnswerListening(q, opt.id)}
-                          className={`flex w-full items-center justify-between gap-2 border px-3 py-2.5 text-left transition-colors ${cls}`}
+                          className={`flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left transition-colors ${cls}`}
                         >
                           <ChineseText
                             zh={opt.zh}
@@ -505,7 +521,7 @@ export const TextbookTextsReader: React.FC<TextbookTextsReaderProps> = ({
                             align="left"
                             zhClassName="text-sm font-semibold"
                           />
-                          <span className="text-[11px] font-bold uppercase">
+                          <span className="rounded-full bg-black/5 px-2 py-0.5 text-[11px] font-bold uppercase">
                             {opt.id}
                           </span>
                         </button>
@@ -521,7 +537,7 @@ export const TextbookTextsReader: React.FC<TextbookTextsReaderProps> = ({
 
       {/* Comprehension Questions */}
       {currentText.comprehensionQuestions && currentText.comprehensionQuestions.length > 0 && (
-        <div className="silk-surface border border-[#D5A34A]/45 p-5 md:p-6 space-y-4">
+        <div className="space-y-4 rounded-3xl border border-[#D5A34A]/45 bg-[#FAF4E8] p-5 shadow-xl md:p-6">
           <SourceBadge kind="original" label="Answer According to the Text" />
           <div className="grid gap-3 md:grid-cols-2">
             {currentText.comprehensionQuestions.map((q) => {
@@ -529,7 +545,7 @@ export const TextbookTextsReader: React.FC<TextbookTextsReaderProps> = ({
               return (
                 <div
                   key={q.id}
-                  className="border border-[#29231F]/15 bg-white/65 p-4 space-y-3"
+                  className="space-y-3 rounded-2xl border border-[#D5A34A]/30 bg-[#FFFDF8] p-4 shadow-sm"
                 >
                   {q.promptZh && q.promptPinyin ? (
                     <ChineseText
@@ -550,7 +566,7 @@ export const TextbookTextsReader: React.FC<TextbookTextsReaderProps> = ({
                     onClick={() =>
                       setRevealedComp((prev) => ({ ...prev, [q.id]: !prev[q.id] }))
                     }
-                    className="inline-flex items-center gap-1.5 border border-[#182D2B]/35 bg-[#182D2B]/8 px-3 py-1.5 text-xs font-medium text-[#182D2B] hover:bg-[#182D2B] hover:text-[#F1E5CC]"
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#182D2B]/25 bg-[#182D2B]/8 px-3.5 py-1.5 text-xs font-semibold text-[#182D2B] transition-colors hover:bg-[#182D2B] hover:text-[#FAF4E8]"
                   >
                     <span>{open ? 'Hide Model Answer' : 'Reveal Model Answer'}</span>
                     {open ? (
@@ -561,7 +577,7 @@ export const TextbookTextsReader: React.FC<TextbookTextsReaderProps> = ({
                   </button>
 
                   {open && q.answerZh && q.answerPinyin && (
-                    <div className="flex items-start justify-between gap-2 border-t border-[#29231F]/12 pt-3">
+                    <div className="flex items-start justify-between gap-2 rounded-xl border border-[#2D6A4F]/25 bg-[#EEF4EE] p-3">
                       <ChineseText
                         zh={q.answerZh}
                         pinyin={q.answerPinyin}
@@ -575,7 +591,7 @@ export const TextbookTextsReader: React.FC<TextbookTextsReaderProps> = ({
                         type="button"
                         onClick={() => speakMandarin(q.answerZh!, muted)}
                         aria-label={`Play answer ${q.answerZh}`}
-                        className="shrink-0 p-1.5 text-[#8F2028] hover:bg-[#8F2028]/10"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#8F2028] shadow-sm hover:bg-[#8F2028] hover:text-white"
                       >
                         <Volume2 className="h-3.5 w-3.5" />
                       </button>
@@ -630,11 +646,11 @@ export const TextbookGrammarArchive: React.FC<TextbookGrammarArchiveProps> = ({
         {data.grammar.map((g) => (
           <article
             key={g.id}
-            className="silk-surface flex flex-col justify-between border border-[#D5A34A]/55 p-5 md:p-6"
+            className="flex flex-col justify-between rounded-3xl border border-[#D5A34A]/50 bg-[#FAF4E8] p-5 shadow-lg md:p-6"
           >
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="border border-[#182D2B]/35 bg-[#182D2B]/10 px-2 py-0.5 text-[10px] font-semibold tracking-[0.1em] text-[#182D2B] uppercase">
+                <span className="rounded-full border border-[#182D2B]/20 bg-[#182D2B]/10 px-3 py-1 text-[11px] font-semibold text-[#182D2B]">
                   Grammar {g.numberLabel}
                 </span>
               </div>
@@ -650,7 +666,7 @@ export const TextbookGrammarArchive: React.FC<TextbookGrammarArchiveProps> = ({
                 pinyinClassName="text-[11px] text-[#8F5B1F]"
               />
 
-              <div className="border border-[#182D2B]/25 bg-[#182D2B]/6 p-2.5">
+              <div className="rounded-2xl border border-[#2D6A4F]/25 bg-[#EEF4EE] p-3">
                 <ChineseText
                   zh={g.patternZh}
                   pinyin={g.patternPinyin}
@@ -667,11 +683,11 @@ export const TextbookGrammarArchive: React.FC<TextbookGrammarArchiveProps> = ({
               </p>
             </div>
 
-            <div className="mt-4 space-y-2 border-t border-[#29231F]/12 pt-4">
+            <div className="mt-4 space-y-2.5 border-t border-[#29231F]/10 pt-4">
               {g.examples.map((ex, i) => (
                 <div
                   key={i}
-                  className="flex items-start justify-between gap-2 border border-[#D5A34A]/35 bg-white/65 p-3"
+                  className="flex items-start justify-between gap-2 rounded-2xl border border-[#D5A34A]/30 bg-[#FFFDF8] p-3 shadow-sm"
                 >
                   <div className="space-y-1">
                     <ChineseText
@@ -694,7 +710,7 @@ export const TextbookGrammarArchive: React.FC<TextbookGrammarArchiveProps> = ({
                     type="button"
                     onClick={() => speakMandarin(ex.zh, muted)}
                     aria-label={`Play example ${ex.zh}`}
-                    className="shrink-0 p-1 text-[#8F2028] hover:bg-[#8F2028]/10"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F4EAD5] text-[#8F2028] transition-colors hover:bg-[#8F2028] hover:text-[#FAF4E8]"
                   >
                     <Volume2 className="h-3.5 w-3.5" />
                   </button>
@@ -708,8 +724,8 @@ export const TextbookGrammarArchive: React.FC<TextbookGrammarArchiveProps> = ({
       {/* Lesson 5 Reference Tables: 12 Months & 7 Weekdays */}
       {data.referenceTables && (
         <div className="grid gap-5 lg:grid-cols-2">
-          <div className="silk-surface border border-[#D5A34A]/50 p-5">
-            <div className="flex items-center justify-between gap-2 border-b border-[#29231F]/12 pb-3">
+          <div className="rounded-3xl border border-[#D5A34A]/50 bg-[#FAF4E8] p-5 shadow-lg">
+            <div className="flex items-center justify-between gap-2 border-b border-[#29231F]/10 pb-3">
               <ChineseText
                 zh="十二个月"
                 pinyin="Shí’èr gè yuè"
@@ -727,7 +743,7 @@ export const TextbookGrammarArchive: React.FC<TextbookGrammarArchiveProps> = ({
                   key={m.zh}
                   type="button"
                   onClick={() => speakMandarin(m.zh, muted)}
-                  className="flex flex-col items-center border border-[#D5A34A]/35 bg-white/70 px-2 py-2.5 text-center transition-colors hover:border-[#8F2028]"
+                  className="flex flex-col items-center rounded-2xl border border-[#D5A34A]/35 bg-[#FFFDF8] px-2 py-2.5 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:border-[#8F2028]"
                 >
                   <ChineseText
                     zh={m.zh}
@@ -745,8 +761,8 @@ export const TextbookGrammarArchive: React.FC<TextbookGrammarArchiveProps> = ({
             </div>
           </div>
 
-          <div className="silk-surface border border-[#D5A34A]/50 p-5">
-            <div className="flex items-center justify-between gap-2 border-b border-[#29231F]/12 pb-3">
+          <div className="rounded-3xl border border-[#D5A34A]/50 bg-[#FAF4E8] p-5 shadow-lg">
+            <div className="flex items-center justify-between gap-2 border-b border-[#29231F]/10 pb-3">
               <ChineseText
                 zh="一星期七天"
                 pinyin="Yì xīngqī qī tiān"
@@ -764,7 +780,7 @@ export const TextbookGrammarArchive: React.FC<TextbookGrammarArchiveProps> = ({
                   key={d.zh}
                   type="button"
                   onClick={() => speakMandarin(d.zh.split('/')[0].trim(), muted)}
-                  className="flex flex-col items-center border border-[#D5A34A]/35 bg-white/70 px-2.5 py-2.5 text-center transition-colors hover:border-[#8F2028]"
+                  className="flex flex-col items-center rounded-2xl border border-[#D5A34A]/35 bg-[#FFFDF8] px-2.5 py-2.5 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:border-[#8F2028]"
                 >
                   <ChineseText
                     zh={d.zh}
@@ -871,10 +887,16 @@ export const TextbookActivitiesPanel: React.FC<TextbookActivitiesPanelProps> = (
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5C17B]/40 bg-[#182D2B]/90 px-4 py-3 text-xs text-[#FAF4E8]">
+        <p className="font-medium leading-relaxed text-[#FAF4E8]/92">
+          <strong className="text-[#E5C17B]">How to use:</strong> Tap any number or phrase card to hear it spoken aloud, then try the classroom activity with a partner or on your own.
+        </p>
+      </div>
+
       <div className="grid gap-5 lg:grid-cols-2">
         {/* Comprehensive Exercises */}
-        <div className="silk-surface border border-[#D5A34A]/50 p-5 space-y-4">
-          <p className="text-[11px] font-semibold tracking-[0.14em] text-[#182D2B] uppercase">
+        <div className="space-y-4 rounded-3xl border border-[#D5A34A]/50 bg-[#FAF4E8] p-5 shadow-lg md:p-6">
+          <p className="text-xs font-semibold text-[#182D2B]">
             Comprehensive Exercises
           </p>
           <p className="text-xs leading-relaxed text-[#29231F]/80">
@@ -884,7 +906,7 @@ export const TextbookActivitiesPanel: React.FC<TextbookActivitiesPanelProps> = (
           {data.comprehensiveExercises.items.map((item) => (
             <div
               key={item.id}
-              className="border border-[#D5A34A]/35 bg-white/65 p-4 space-y-2.5"
+              className="space-y-2.5 rounded-2xl border border-[#D5A34A]/30 bg-[#FFFDF8] p-4 shadow-sm"
             >
               <p className="text-xs font-medium text-[#29231F]">{item.instructionEn}</p>
 
@@ -899,10 +921,10 @@ export const TextbookActivitiesPanel: React.FC<TextbookActivitiesPanelProps> = (
                           key={idx}
                           type="button"
                           onClick={() => speakMandarin(info.zh, muted)}
-                          className={`flex min-w-[38px] flex-col items-center border px-1.5 py-1.5 transition-colors ${
+                          className={`flex min-w-[40px] flex-col items-center rounded-xl border px-1.5 py-2 shadow-sm transition-all hover:-translate-y-0.5 ${
                             isOne
-                              ? 'border-[#B96842] bg-[#F3DFC8] hover:border-[#8F2028]'
-                              : 'border-[#29231F]/20 bg-white hover:border-[#8F2028]'
+                              ? 'border-[#C84B31]/55 bg-[#F6DFCF] hover:border-[#8F2028]'
+                              : 'border-[#D5A34A]/35 bg-white hover:border-[#8F2028]'
                           }`}
                         >
                           <span className="font-display text-sm font-bold leading-none tabular-nums">
@@ -927,7 +949,7 @@ export const TextbookActivitiesPanel: React.FC<TextbookActivitiesPanelProps> = (
                     onClick={() =>
                       speakMandarin('二幺三幺，二六九七，五零零二', muted)
                     }
-                    className="inline-flex items-center gap-1.5 border border-[#8F2028]/35 bg-[#8F2028]/8 px-3 py-1.5 text-xs font-medium text-[#8F2028] hover:bg-[#8F2028] hover:text-[#F1E5CC]"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#8F2028]/35 bg-[#8F2028]/8 px-3.5 py-2 text-xs font-semibold text-[#8F2028] transition-colors hover:bg-[#8F2028] hover:text-[#FAF4E8]"
                   >
                     <Volume2 className="h-3.5 w-3.5" />
                     <span>Play Textbook Number (2131-2697-5002)</span>
@@ -951,9 +973,9 @@ export const TextbookActivitiesPanel: React.FC<TextbookActivitiesPanelProps> = (
         </div>
 
         {/* Classroom Activity */}
-        <div className="silk-surface border border-[#D5A34A]/50 p-5 space-y-4">
+        <div className="space-y-4 rounded-3xl border border-[#D5A34A]/50 bg-[#FAF4E8] p-5 shadow-lg md:p-6">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-semibold tracking-[0.14em] text-[#8F2028] uppercase">
+            <p className="text-xs font-semibold text-[#8F2028]">
               Classroom Activity · {data.classroomActivity.titleEn}
             </p>
           </div>
@@ -974,7 +996,7 @@ export const TextbookActivitiesPanel: React.FC<TextbookActivitiesPanelProps> = (
                 return (
                   <div
                     key={card.id}
-                    className="flex flex-wrap items-center justify-between gap-3 border border-[#D5A34A]/35 bg-white/70 p-3"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D5A34A]/30 bg-[#FFFDF8] p-3.5 shadow-sm"
                   >
                     <ChineseText
                       zh={`你会${card.zh}吗？`}
@@ -985,17 +1007,17 @@ export const TextbookActivitiesPanel: React.FC<TextbookActivitiesPanelProps> = (
                       align="left"
                       zhClassName="text-sm font-semibold"
                     />
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => {
                           setSkillAnswers((p) => ({ ...p, [card.id]: 'can' }));
                           speakMandarin(`我会${card.zh}。`, muted);
                         }}
-                        className={`border px-2.5 py-1 text-[11px] font-medium ${
+                        className={`min-h-[40px] rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                           choice === 'can'
-                            ? 'border-[#182D2B] bg-[#182D2B] text-[#F1E5CC]'
-                            : 'border-[#29231F]/25 bg-white text-[#29231F]'
+                            ? 'border-[#2D6A4F] bg-[#182D2B] text-[#FAF4E8]'
+                            : 'border-[#29231F]/20 bg-white text-[#29231F] hover:border-[#2D6A4F]'
                         }`}
                       >
                         <ChineseText
@@ -1014,10 +1036,10 @@ export const TextbookActivitiesPanel: React.FC<TextbookActivitiesPanelProps> = (
                           setSkillAnswers((p) => ({ ...p, [card.id]: 'cannot' }));
                           speakMandarin(`我不会${card.zh}。`, muted);
                         }}
-                        className={`border px-2.5 py-1 text-[11px] font-medium ${
+                        className={`min-h-[40px] rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                           choice === 'cannot'
-                            ? 'border-[#8F2028] bg-[#8F2028] text-[#F1E5CC]'
-                            : 'border-[#29231F]/25 bg-white text-[#29231F]'
+                            ? 'border-[#8F2028] bg-[#8F2028] text-[#FAF4E8]'
+                            : 'border-[#29231F]/20 bg-white text-[#29231F] hover:border-[#8F2028]'
                         }`}
                       >
                         <ChineseText
@@ -1032,7 +1054,7 @@ export const TextbookActivitiesPanel: React.FC<TextbookActivitiesPanelProps> = (
                       </button>
                     </div>
                     {choice && (
-                      <div className="w-full border-t border-[#29231F]/10 pt-2">
+                      <div className="w-full rounded-xl bg-[#EEF4EE] px-3 py-2">
                         <ChineseText
                           zh={respZh}
                           pinyin={respPy}
@@ -1050,8 +1072,8 @@ export const TextbookActivitiesPanel: React.FC<TextbookActivitiesPanelProps> = (
           ) : (
             <div className="space-y-3">
               {/* Xiaoyu Example */}
-              <div className="border border-[#182D2B]/25 bg-[#182D2B]/6 p-3">
-                <p className="text-[10px] font-semibold tracking-[0.12em] text-[#182D2B] uppercase">
+              <div className="rounded-2xl border border-[#2D6A4F]/25 bg-[#EEF4EE] p-3.5">
+                <p className="text-[11px] font-semibold text-[#1B4332]">
                   Model Example · Xiaoyu
                 </p>
                 <ChineseText
@@ -1078,7 +1100,7 @@ export const TextbookActivitiesPanel: React.FC<TextbookActivitiesPanelProps> = (
                 return (
                   <div
                     key={day.key}
-                    className="border border-[#D5A34A]/35 bg-white/70 p-3 space-y-2"
+                    className="space-y-2.5 rounded-2xl border border-[#D5A34A]/30 bg-[#FFFDF8] p-3.5 shadow-sm"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <ChineseText
@@ -1095,7 +1117,7 @@ export const TextbookActivitiesPanel: React.FC<TextbookActivitiesPanelProps> = (
                           type="button"
                           onClick={() => speakMandarin(sent.fullZh, muted)}
                           aria-label={`Play sentence for ${day.en}`}
-                          className="p-1 text-[#8F2028] hover:bg-[#8F2028]/10"
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F4EAD5] text-[#8F2028] transition-colors hover:bg-[#8F2028] hover:text-[#FAF4E8]"
                         >
                           <Volume2 className="h-3.5 w-3.5" />
                         </button>
@@ -1109,10 +1131,10 @@ export const TextbookActivitiesPanel: React.FC<TextbookActivitiesPanelProps> = (
                             key={opt.id}
                             type="button"
                             onClick={() => toggleBreakfast(day.key, opt.id)}
-                            className={`border px-2.5 py-1 transition-colors ${
+                            className={`min-h-[38px] rounded-xl border px-3 py-1.5 transition-colors ${
                               active
-                                ? 'border-[#182D2B] bg-[#182D2B] text-[#F1E5CC]'
-                                : 'border-[#29231F]/20 bg-white text-[#29231F] hover:border-[#8F2028]'
+                                ? 'border-[#2D6A4F] bg-[#182D2B] text-[#FAF4E8]'
+                                : 'border-[#D5A34A]/35 bg-white text-[#29231F] hover:border-[#8F2028]'
                             }`}
                           >
                             <ChineseText
@@ -1131,15 +1153,17 @@ export const TextbookActivitiesPanel: React.FC<TextbookActivitiesPanelProps> = (
                       })}
                     </div>
                     {sent && (
-                      <ChineseText
-                        zh={sent.fullZh}
-                        pinyin={sent.fullPy}
-                        size="xs"
-                        tone="dark"
-                        align="left"
-                        zhClassName="text-xs font-medium text-[#182D2B]"
-                        pinyinClassName="text-[10px] text-[#8F5B1F]"
-                      />
+                      <div className="rounded-xl bg-[#F4EAD5]/70 px-3 py-2">
+                        <ChineseText
+                          zh={sent.fullZh}
+                          pinyin={sent.fullPy}
+                          size="xs"
+                          tone="dark"
+                          align="left"
+                          zhClassName="text-xs font-medium text-[#182D2B]"
+                          pinyinClassName="text-[10px] text-[#8F5B1F]"
+                        />
+                      </div>
                     )}
                   </div>
                 );

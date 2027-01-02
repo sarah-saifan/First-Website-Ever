@@ -63,6 +63,8 @@ const AtelierBenchCard: React.FC<AtelierBenchCardProps> = ({
             src={ATELIER_BENCH_IMAGES[bench.id]}
             alt={`${bench.en} — illustrated Chinese learning workshop`}
             referrerPolicy="no-referrer"
+            loading="lazy"
+            decoding="async"
             onError={() => setImgFailed(true)}
             className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
           />

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowRight, Volume2, VolumeX } from 'lucide-react';
 import { ASSETS } from '../data/curriculum';
+import { getResponsiveWebpSrcSet, handleImageLoadError } from '../utils/imageAssets';
 import { AtmosphereOverlay } from './AtmosphereOverlay';
 import { ChineseText } from './ChineseText';
 
@@ -35,8 +36,13 @@ export const EntranceGate: React.FC<EntranceGateProps> = ({
       <div className="absolute inset-0 overflow-hidden bg-gradient-to-b from-[#29231F] via-[#182D2B] to-[#10201E]">
         <img
           src={ASSETS.heroGate}
+          srcSet={getResponsiveWebpSrcSet(ASSETS.heroGate)}
+          sizes="100vw"
           alt="A magnificent traditional Chinese city gate glowing with red lanterns at warm sunset"
           referrerPolicy="no-referrer"
+          decoding="async"
+          fetchPriority="high"
+          onError={handleImageLoadError}
           className="animate-slow-pan h-full w-full object-cover object-center"
         />
       </div>
