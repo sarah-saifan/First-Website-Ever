@@ -22,7 +22,6 @@ import {
   REALISTIC_ASSETS,
   SENTENCE_PUZZLES,
   TIMED_CHALLENGES,
-  TOTAL_LESSON_GAMES_COUNT,
   isLessonGameScored,
   loadGameScores,
   saveGameScore,
@@ -304,7 +303,7 @@ export const PracticeCourtyard: React.FC<PracticeCourtyardProps> = ({
                 {totalStars} / {maxStars} Practice Stars
               </p>
               <p className="text-[10px] text-[#E5C17B]/80">
-                {lessonGameStats.gamesPlayed} / {lessonGameStats.totalScoredGames} scored · {TOTAL_LESSON_GAMES_COUNT} games · Separate from exam
+                {lessonGameStats.gamesPlayed}/{lessonGameStats.totalScoredGames} played · Separate from exam
               </p>
             </div>
           </div>

@@ -316,6 +316,9 @@ export default function App() {
   const handleTrainingActiveChange = (activityId: TrainingJourneyLocationId | null) => {
     setCurrentTrainingActivity(activityId);
     setTrainingState(loadTrainingWorldState());
+    if (activityId === null) {
+      setTrainingLaunchTarget(null);
+    }
   };
 
   const activeDestination: MainDestinationId | null =
@@ -416,6 +419,7 @@ export default function App() {
 
             {route === 'training-world' && (
               <TrainingWorld
+                key={`training-world-${trainingLaunchTarget?.nonce ?? 'hub'}`}
                 muted={effectiveMuted}
                 onReturnToCity={() => navigateWithTransition('map')}
                 onMistake={handleRecordMistake}

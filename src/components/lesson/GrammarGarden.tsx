@@ -90,7 +90,7 @@ export const GrammarGarden: React.FC<GrammarGardenProps> = ({
         <SourceBadge
           kind="additional"
           tone="light"
-          label="Additional Learning Support · Visual Guides & Story Examples"
+          label="Visual Guides"
         />
       </div>
 
@@ -102,7 +102,7 @@ export const GrammarGarden: React.FC<GrammarGardenProps> = ({
             Visual Comparison · Time Order Scroll
           </p>
           <p className="mt-1.5 text-sm text-[#29231F]/78">
-            Mandarin dates move calmly from largest container to smallest:
+            Mandarin dates go from largest unit to smallest:
           </p>
 
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -148,7 +148,7 @@ export const GrammarGarden: React.FC<GrammarGardenProps> = ({
                 Interactive Pronunciation · Digits Aloud
               </p>
               <p className="mt-1 text-sm text-[#29231F]/78">
-                Click any digit below to hear how mobile numbers read “1” as “yāo”.
+                Tap any digit to hear it (mobile “1” = “yāo”).
               </p>
             </div>
             <button

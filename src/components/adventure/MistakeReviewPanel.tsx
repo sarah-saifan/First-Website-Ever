@@ -64,7 +64,7 @@ export const MistakeReviewPanel: React.FC<MistakeReviewPanelProps> = ({
             align="left"
           />
           <p className="text-sm text-[#F1E5CC]/82">
-            Revisit challenging practice questions organized by lesson and activity type. Practice mistakes are never mixed with official final exam results.
+            Review and retry missed practice questions. Separate from your final exam.
           </p>
         </div>
 

@@ -394,7 +394,7 @@ export const AtelierVocabBench: React.FC<AtelierVocabBenchProps> = ({
                   </p>
                   <p className="text-xs text-[#6B5A48]">
                     {tab === 'match'
-                      ? 'Tap a Chinese word card, then tap its matching English meaning.'
+                      ? 'Tap a Chinese word, then its English meaning.'
                       : 'Hear each word aloud and mark the ones you know.'}
                   </p>
                 </div>
@@ -593,7 +593,7 @@ export const AtelierVocabBench: React.FC<AtelierVocabBenchProps> = ({
                   ) : (
                     !cardFlipped && (
                       <span className="text-xs font-bold text-[#8F5B1F]">
-                        Tap card to reveal English meaning &amp; example
+                        Tap to flip
                       </span>
                     )
                   )}

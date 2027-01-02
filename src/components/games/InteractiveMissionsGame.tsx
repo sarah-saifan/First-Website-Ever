@@ -645,11 +645,11 @@ export const InteractiveMissionsGame: React.FC<InteractiveMissionsGameProps> = (
                 </p>
                 <p className="text-sm font-medium leading-relaxed text-[#29231F]/90">
                   {isLesson6
-                    ? 'Step out along the evening shopping street with Li Min and Auntie Chen. Complete 4 everyday tasks: pack market groceries, dial a phone number, order dinner, and share tomorrow’s plans.'
-                    : 'Spend a quiet rest day in the courtyard with Mr. Lin and Master Wang. Complete 4 everyday tasks: pin the wall calendar, mark your Sunday rest board, prep kitchen dishes, and reply to your host.'}
+                    ? 'Complete 4 tasks on the shopping street: pack groceries, dial a phone number, order dinner, and share plans.'
+                    : 'Complete 4 courtyard tasks: set the calendar, mark your Sunday rest board, prep dishes, and reply.'}
                 </p>
                 <p className="text-xs leading-relaxed text-[#29231F]/75">
-                  Read or listen to each Chinese request, check the Useful Expressions bar, then complete the task using the calendar, kitchen/market tray, phone keypad, or reply cards.
+                  Read or hear the Chinese prompt, then complete the interactive task.
                 </p>
               </div>
 
@@ -769,11 +769,11 @@ export const InteractiveMissionsGame: React.FC<InteractiveMissionsGameProps> = (
                 </p>
                 {mode === 'challenge' ? (
                   <p className="text-xs leading-relaxed text-[#29231F]/80">
-                    Complete all {missions.length} everyday missions to earn up to 3 stars. Pinyin stays visible under every word, and any missed mission is saved to your Mistake Scroll for review.
+                    Complete all {missions.length} tasks to earn stars. Mistakes save to Mistake Scroll.
                   </p>
                 ) : (
                   <p className="text-xs leading-relaxed text-[#29231F]/80">
-                    Explore every mission at your own pace with full Pinyin, clickable expression audio, and free retries — without saving mistakes or affecting your Challenge score.
+                    Practice freely with audio and unlimited retries (unscored).
                   </p>
                 )}
 
@@ -983,7 +983,7 @@ export const InteractiveMissionsGame: React.FC<InteractiveMissionsGameProps> = (
                           />
                         </div>
                         <span className="text-[11px] text-[#29231F]/65">
-                          Tap any expression to hear it
+                          Tap to hear
                         </span>
                       </div>
                       <div className="grid gap-2 sm:grid-cols-3">

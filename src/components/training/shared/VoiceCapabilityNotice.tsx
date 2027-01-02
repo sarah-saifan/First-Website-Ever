@@ -13,10 +13,10 @@ export const VoiceCapabilityNotice: React.FC<VoiceCapabilityNoticeProps> = ({
   const isWarn = kind === 'mic-error' || kind === 'tts-unavailable';
   const defaultMsg =
     kind === 'tts-unavailable'
-      ? 'No Chinese (zh-CN) speech voice was detected in this browser. Transcript clues remain available so you can still complete every listening challenge.'
+      ? 'No Chinese speech voice found — transcript clues are still shown.'
       : kind === 'pronunciation-transparency'
-      ? 'Automated Mandarin tone & pronunciation accuracy scoring is not available in the browser. Record your voice and compare it directly against the reference audio to self-assess your performance.'
-      : 'Microphone access is unavailable. You can still listen to the reference lines and rehearse aloud.';
+      ? 'Record your voice and compare it with the reference audio.'
+      : 'Microphone unavailable. Listen and practice aloud.';
 
   return (
     <div

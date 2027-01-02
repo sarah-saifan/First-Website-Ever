@@ -107,7 +107,7 @@ export const TrainingSessionSummary: React.FC<TrainingSessionSummaryProps> = ({
       {reviewItems.length > 0 && (
         <div className="space-y-3">
           <p className="text-xs font-bold tracking-[0.14em] text-[#8F2028] uppercase">
-            Session Review ({reviewItems.length}) · Pinyin Always Shown
+            Session Review ({reviewItems.length})
           </p>
           <div className="space-y-2.5">
             {reviewItems.map((item) => (

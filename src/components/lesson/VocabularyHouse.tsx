@@ -44,7 +44,7 @@ export const VocabularyHouse: React.FC<VocabularyHouseProps> = ({
             <SourceBadge
               kind="additional"
               tone="light"
-              label="Story Adaptation · Illustrated Core Lexicon"
+              label="Illustrated Vocabulary"
             />
           </div>
           <div className="mt-2">

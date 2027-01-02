@@ -286,11 +286,8 @@ export const DynamicPracticeLab: React.FC<DynamicPracticeLabProps> = ({
             <SourceBadge
               kind="additional"
               tone="light"
-              label="Dynamic Practice · Core Textbook Scope"
+              label="Dynamic Practice"
             />
-            <span className="border border-[#9AD0C2]/40 bg-[#182D2B] px-2 py-0.5 text-[10px] font-medium text-[#E5F2EE] tabular-nums">
-              Zero repeats · {seenSignaturesRef.current.size} unique generated
-            </span>
           </div>
           <ChineseText
             as="h3"
@@ -506,7 +503,7 @@ export const DynamicPracticeLab: React.FC<DynamicPracticeLabProps> = ({
             <div className="space-y-4">
               <div className="min-h-[68px] border-2 border-dashed border-[#D5A34A]/65 bg-white/75 p-3">
                 <p className="mb-2 text-[10px] font-semibold tracking-[0.1em] text-[#29231F]/55 uppercase">
-                  Your Sequence (click tiles to add/remove)
+                  Your Sentence
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {tileOrder.length === 0 ? (
@@ -685,7 +682,7 @@ export const DynamicPracticeLab: React.FC<DynamicPracticeLabProps> = ({
                       isCorrect ? 'text-[#182D2B]' : 'text-[#8F2028]'
                     }`}
                   >
-                    {isCorrect ? 'Correct!' : 'Review this item (added to Mistake Review):'}
+                    {isCorrect ? 'Correct!' : 'Not quite — added to Mistake Review:'}
                   </p>
                   <ChineseText
                     zh={current.answerZh}

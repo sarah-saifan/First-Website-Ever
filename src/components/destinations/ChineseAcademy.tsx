@@ -324,7 +324,7 @@ export const ChineseAcademy: React.FC<ChineseAcademyProps> = ({
           {activeTab === 'lessons' && (
             <div className="space-y-8">
               <p className="max-w-xl text-sm leading-relaxed text-[#F1E5CC]/84 md:text-base">
-                Two living environments await beyond the moon gate — a peaceful sunlit courtyard and a vibrant evening shopping street. Step into either lesson to explore.
+                Choose Lesson 5 or Lesson 6 to begin.
               </p>
 
               <div className="grid items-stretch gap-7 md:grid-cols-2">

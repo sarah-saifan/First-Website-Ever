@@ -165,9 +165,6 @@ export const CityMap: React.FC<CityMapProps> = ({
                       zhClassName="text-sm font-bold leading-none whitespace-nowrap"
                       pinyinClassName="text-[10px] text-[#E5C17B]/90 leading-tight whitespace-nowrap"
                     />
-                    <span className="mt-0.5 text-[10px] tracking-wide text-[#F1E5CC]/65 whitespace-nowrap">
-                      {dest.roleTitle}
-                    </span>
                   </div>
                 </div>
 
@@ -198,7 +195,7 @@ export const CityMap: React.FC<CityMapProps> = ({
           <ChineseText
             zh="城市地图"
             pinyin="Chéngshì dìtú"
-            en="Main City · Select a Destination"
+            en="Select a Destination"
             size="xs"
             tone="light"
             align="left"

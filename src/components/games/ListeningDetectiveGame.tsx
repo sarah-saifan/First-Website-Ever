@@ -263,9 +263,9 @@ export const ListeningDetectiveGame: React.FC<ListeningDetectiveGameProps> = ({
   const stars = computeStars(score, prompts.length);
   const voiceUnavailableNotice =
     !speechStatus.supported
-      ? 'Spoken audio is unavailable in this browser. You can use the scene clues or switch to Study Mode to continue.'
+      ? 'Audio unavailable in this browser — use scene clues or Study Mode.'
       : speechStatus.voicesLoaded && !speechStatus.hasChineseVoice
-      ? 'No Chinese (zh-CN) speech voice was detected in this browser. You can still use the scene clues or switch to Study Mode to continue.'
+      ? 'No Chinese speech voice found — use scene clues or Study Mode.'
       : null;
   const activeFallbackBanner = audioNotice || voiceUnavailableNotice;
 
@@ -497,11 +497,6 @@ export const ListeningDetectiveGame: React.FC<ListeningDetectiveGameProps> = ({
                     align="right"
                     pinyinClassName="text-[10px] text-[#E5C17B]"
                   />
-                  <p className="mt-1 text-[9px] text-[#F1E5CC]/55">
-                    {speechStatus.voiceLang
-                      ? `Voice: ${speechStatus.voiceLang}`
-                      : 'Browser zh-CN voice'}
-                  </p>
                 </div>
               </div>
 
@@ -614,12 +609,7 @@ export const ListeningDetectiveGame: React.FC<ListeningDetectiveGameProps> = ({
                           align="left"
                         />
                       ) : (
-                        <div className="space-y-1">
-                          <p className="text-sm font-semibold text-[#29231F]">{opt.en}</p>
-                          <p className="text-[11px] text-[#29231F]/60">
-                            Listen &amp; match the spoken clue
-                          </p>
-                        </div>
+                        <p className="text-sm font-semibold text-[#29231F]">{opt.en}</p>
                       )}
                     </button>
                   );

@@ -63,7 +63,7 @@ export const CITY_DESTINATIONS: CityDestination[] = [
     englishName: 'Chinese Academy',
     roleTitle: 'Learning Journey',
     shortDesc:
-      'Step inside the scholar’s hall to explore New HSK Course 1, Lessons 5 and 6 at your own pace.',
+      'Explore New HSK Course 1, Lessons 5 and 6 at your own pace.',
     atmosphereQuoteZh: '学而时习之',
     atmosphereQuotePinyin: 'Xué ér shí xí zhī',
     atmosphereQuoteEn: 'To learn and practice in good time.',
@@ -82,7 +82,7 @@ export const CITY_DESTINATIONS: CityDestination[] = [
     englishName: 'Training World',
     roleTitle: 'Interactive Practice & Games',
     shortDesc:
-      'Enter one unified adventure sanctuary hosting six interactive activities — Balloon Challenge, Time Traveler, Puzzle Master, Mystery Box, Phone Chat Simulation, and the Supporting Practice Atelier.',
+      'Play interactive Mandarin games and skill practice benches.',
     atmosphereQuoteZh: '温故而知新',
     atmosphereQuotePinyin: 'Wēn gù ér zhī xīn',
     atmosphereQuoteEn: 'By revisiting what you know, you master what comes next.',
@@ -101,7 +101,7 @@ export const CITY_DESTINATIONS: CityDestination[] = [
     englishName: 'Adventure Gate',
     roleTitle: 'Final Exam',
     shortDesc:
-      'A quiet, mist-wrapped threshold waiting at the edge of the city for the final examination.',
+      'Complete Lessons 5 and 6 to unlock the Final Exam.',
     atmosphereQuoteZh: '千里之行，始于足下',
     atmosphereQuotePinyin: 'Qiān lǐ zhī xíng, shǐ yú zú xià',
     atmosphereQuoteEn: 'A journey of a thousand miles begins with a single step.',

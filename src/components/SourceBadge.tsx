@@ -11,9 +11,9 @@ interface SourceBadgeProps {
 }
 
 const DEFAULT_LABELS: Record<ContentSourceKind, string> = {
-  original: 'Original Textbook · New HSK Course 1',
-  additional: 'Additional Learning Support',
-  'optional-extra': 'Optional Extra Practice',
+  original: 'Textbook',
+  additional: 'Extra Practice',
+  'optional-extra': 'Optional Practice',
 };
 
 export const SourceBadge: React.FC<SourceBadgeProps> = ({

@@ -267,7 +267,7 @@ export const LanternSquare: React.FC<LanternSquareProps> = ({
                 </div>
 
                 <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#F1E5CC]/86 md:text-base">
-                  Beneath canopies of warm crimson lanterns, three festival pavilions invite you to practice Lessons 5 and 6 through sound, sentence building, and illustrated memory games.
+                  Practice Lessons 5 and 6 with listening, sentence building, and matching games.
                 </p>
               </div>
 
@@ -412,9 +412,6 @@ export const LanternSquare: React.FC<LanternSquareProps> = ({
                   />
                 </div>
 
-                <p className="mt-3 text-sm leading-relaxed text-[#29231F]/80">
-                  {selectedGame.description}
-                </p>
               </div>
 
               <div className="flex shrink-0 flex-col gap-3 sm:flex-row md:flex-col">

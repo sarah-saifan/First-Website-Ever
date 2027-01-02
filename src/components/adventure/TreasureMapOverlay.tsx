@@ -597,7 +597,7 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
                   {/* 4 Quick-Jump Stage Buttons */}
                   <div className="mt-5 border-t border-[#8F2028]/20 pt-4">
                     <div className="mb-2 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider">
-                      <span className="text-[#8F5B1F]">Direct Jump to Stages</span>
+                      <span className="text-[#8F5B1F]">Jump to Stage</span>
                       <span className={l5Complete ? 'text-[#2D6A4F]' : 'text-[#8F2028]'}>
                         {l5Summary.completedCount}/4 Complete
                       </span>
@@ -696,7 +696,7 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
                   {/* 4 Quick-Jump Stage Buttons */}
                   <div className="mt-5 border-t border-[#8F2028]/20 pt-4">
                     <div className="mb-2 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider">
-                      <span className="text-[#8F5B1F]">Direct Jump to Stages</span>
+                      <span className="text-[#8F5B1F]">Jump to Stage</span>
                       <span className={l6Complete ? 'text-[#2D6A4F]' : 'text-[#8F2028]'}>
                         {l6Summary.completedCount}/4 Complete
                       </span>
@@ -764,7 +764,7 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
                     </span>
                   </div>
                   <p className="text-xs font-bold text-[#8F5B1F]">
-                    Select any landmark to jump straight into that activity
+                    Pick an activity to jump in
                   </p>
                 </div>
 
@@ -1042,7 +1042,7 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
                   </span>
                 </div>
                 <span className="text-[10px]">
-                  All 6 Training World stops and all 6 Atelier benches save your progress.
+                  Progress saves automatically.
                 </span>
               </div>
             </div>

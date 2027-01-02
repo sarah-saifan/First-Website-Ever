@@ -653,9 +653,7 @@ export const TimeTraveler: React.FC<TimeTravelerProps> = ({
                     align="left"
                   />
                   <p className="text-sm leading-relaxed text-[#3A3028]">
-                    Travel with our panda guide through Past, Present, and Future. Pin dates on a
-                    wall calendar, turn brass date dials, follow plan shifts, and check real dinner
-                    schedules in Chinese.
+                    Solve Chinese dates, weekdays, and schedules across Past, Present, and Future.
                   </p>
                 </div>
                 <div className="shrink-0 sm:pl-2">
@@ -815,9 +813,6 @@ export const TimeTraveler: React.FC<TimeTravelerProps> = ({
                       </p>
                       <p className="text-sm font-bold text-[#231D18]">
                         <AnnotatedProse text={briefing.objectiveEn} tone="dark" />
-                      </p>
-                      <p className="text-xs text-[#4A3D31]">
-                        {briefing.actionEn}
                       </p>
                     </div>
                     <button

@@ -108,7 +108,7 @@ export const JourneyMapPanel: React.FC<JourneyMapPanelProps> = ({
       sealChar: '练',
       sealPinyin: 'liàn',
       status: l5Summary.practiceDone ? 'completed' : 'available',
-      subLabel: `${l5Summary.gameStats.gamesPlayed}/${l5Summary.gameStats.totalScoredGames} scored · ${l5Summary.gameStats.stars}/${l5Summary.gameStats.maxStars} stars`,
+      subLabel: `${l5Summary.gameStats.stars}/${l5Summary.gameStats.maxStars} practice stars`,
       stars: computeStars(l5Summary.gameStats.stars, l5Summary.gameStats.maxStars),
       onEnter: () => onJumpLesson('lesson-5', 'practice'),
     },
@@ -165,7 +165,7 @@ export const JourneyMapPanel: React.FC<JourneyMapPanelProps> = ({
       sealChar: '试',
       sealPinyin: 'shì',
       status: l6Summary.practiceDone ? 'completed' : 'available',
-      subLabel: `${l6Summary.gameStats.gamesPlayed}/${l6Summary.gameStats.totalScoredGames} scored · ${l6Summary.gameStats.stars}/${l6Summary.gameStats.maxStars} stars`,
+      subLabel: `${l6Summary.gameStats.stars}/${l6Summary.gameStats.maxStars} practice stars`,
       stars: computeStars(l6Summary.gameStats.stars, l6Summary.gameStats.maxStars),
       onEnter: () => onJumpLesson('lesson-6', 'practice'),
     },
@@ -330,7 +330,7 @@ export const JourneyMapPanel: React.FC<JourneyMapPanelProps> = ({
             align="left"
           />
           <p className="text-sm text-[#F1E5CC]/82">
-            Trace your steps from the sunlit Courtyard of Lesson 5 through the lantern-lit Street of Lesson 6. Select any available or completed stop to revisit it.
+            Track your progress in Lessons 5 and 6. Click any stop to jump in.
           </p>
         </div>
 

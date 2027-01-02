@@ -46,7 +46,7 @@ export const TextbookVocabSection: React.FC<TextbookVocabSectionProps> = ({
       <div className="flex flex-col justify-between gap-3 md:flex-row md:items-end">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <SourceBadge kind="original" tone="light" label="Original Textbook · New HSK Course 1" />
+            <SourceBadge kind="original" tone="light" label="Textbook" />
           </div>
           <ChineseText
             as="h3"

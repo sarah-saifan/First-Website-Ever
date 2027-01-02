@@ -967,8 +967,8 @@ export const ExploreCollectGame: React.FC<ExploreCollectGameProps> = ({
                     </h4>
                     <span className="text-[11px] text-[#29231F]/70">
                       {mode === 'challenge'
-                        ? 'Find each item in the scene to unlock its Hanzi & Pinyin'
-                        : 'Study Mode: Full Hanzi, Pinyin & English shown before entry'}
+                        ? 'Find items in the scene to reveal Hanzi & Pinyin'
+                        : 'Study Mode: Full Chinese, Pinyin & English shown'}
                     </span>
                   </div>
 
@@ -1029,8 +1029,8 @@ export const ExploreCollectGame: React.FC<ExploreCollectGameProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#29231F]/12 pt-4">
                   <span className="text-xs text-[#29231F]/70">
                     {mode === 'challenge'
-                      ? 'Your persistent checklist will stay open beside the scene while you explore.'
-                      : 'Explore freely at your own pace — nothing in Study Mode is timed or penalized.'}
+                      ? 'Your checklist stays open beside the scene.'
+                      : 'Explore freely at your own pace.'}
                   </span>
                   <button
                     type="button"

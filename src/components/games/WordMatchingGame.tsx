@@ -1015,11 +1015,11 @@ export const WordMatchingGame: React.FC<WordMatchingGameProps> = ({
                     </p>
                     {mode === 'challenge' ? (
                       <p className="text-xs leading-relaxed text-[#29231F]/80">
-                        Match each Chinese word (Hanzi and Pinyin) to its English meaning to earn stars. Mistakes are saved to your Mistake Scroll for review.
+                        Match words to earn stars. Mistakes save to Mistake Scroll.
                       </p>
                     ) : (
                       <p className="text-xs leading-relaxed text-[#29231F]/80">
-                        Practice at your own pace with Hanzi, Pinyin, example sentences, and audio on every word.
+                        Practice freely with Pinyin, example sentences, and audio.
                       </p>
                     )}
                   </div>
@@ -1289,9 +1289,7 @@ export const WordMatchingGame: React.FC<WordMatchingGameProps> = ({
                   </div>
                 ) : (
                   <p className="text-xs sm:text-sm">
-                    {mode === 'study'
-                      ? 'Study Mode: Match each Chinese word with its English meaning — tap pairs or drag across columns.'
-                      : 'Challenge Mode: Match each Chinese word with its English meaning — tap pairs or drag across columns.'}
+                    Tap two matching cards or drag to connect.
                   </p>
                 )}
               </div>

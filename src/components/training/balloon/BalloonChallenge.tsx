@@ -669,7 +669,7 @@ export const BalloonChallenge: React.FC<BalloonChallengeProps> = ({
                       Pop the Right Chinese Balloon!
                     </h2>
                     <p className="text-xs leading-relaxed text-[#5C4426] sm:text-sm">
-                      Each mission shows what to find at the top of the sky. Read or listen to the clue, then tap the matching floating balloon to pop it!
+                      Read or hear the clue, then tap the matching balloon!
                     </p>
                   </div>
                 </div>
@@ -702,7 +702,7 @@ export const BalloonChallenge: React.FC<BalloonChallengeProps> = ({
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#E2D4BA] pt-4">
                   <span className="text-xs font-semibold text-[#8F5B1F]">
                     {difficulty.charAt(0).toUpperCase() + difficulty.slice(1)} ·{' '}
-                    {difficulty === 'easy' ? '3 balloons per sky' : '4 balloons per sky'} · 7 Mission Types
+                    {difficulty === 'easy' ? '3 balloons' : '4 balloons'} per sky
                   </span>
                   <button
                     type="button"

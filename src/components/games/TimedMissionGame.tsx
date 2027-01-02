@@ -721,8 +721,8 @@ export const TimedMissionGame: React.FC<TimedMissionGameProps> = ({
               </p>
               <p className="max-w-md text-xs text-[#29231F]/72">
                 {mode === 'challenge'
-                  ? `Challenge Mode · ${rounds.length} timed rounds (${round.timeLimitSec}s for round 1). Answers are hidden until you submit.`
-                  : `Study Mode · Practice with character & Pinyin guides enabled (scores are not saved).`}
+                  ? `Challenge Mode · ${rounds.length} timed rounds (${round.timeLimitSec}s for Round 1).`
+                  : `Study Mode · Pinyin & audio guides enabled (unscored).`}
               </p>
               <button
                 type="button"
@@ -737,14 +737,13 @@ export const TimedMissionGame: React.FC<TimedMissionGameProps> = ({
             <div className="space-y-6">
               {mode === 'study' && (
                 <div className="border-l-2 border-[#D5A34A] bg-[#F3DFC8]/65 px-4 py-2.5 text-xs text-[#29231F]/85">
-                  <strong className="text-[#8F2028]">Study Mode:</strong> Pinyin &amp; character
-                  guides are visible on controls, and round retries are enabled (scores are not saved).
+                  <strong className="text-[#8F2028]">Study Mode:</strong> Guides visible and retries enabled (unscored).
                 </div>
               )}
 
               {paused && result === null && (
                 <div className="flex items-center justify-between gap-3 border border-[#D5A34A] bg-[#F3DFC8]/75 px-4 py-3 text-xs font-medium text-[#29231F]">
-                  <span>Incense timer paused — resume when ready to continue.</span>
+                  <span>Timer paused.</span>
                   <button
                     type="button"
                     onClick={() => setPaused(false)}

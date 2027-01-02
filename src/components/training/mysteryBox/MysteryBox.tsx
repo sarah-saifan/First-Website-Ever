@@ -1055,7 +1055,7 @@ export const MysteryBox: React.FC<MysteryBoxProps> = ({
                   <TravelerMascot size="lg" animated showBubble bubbleText="Let's explore!" />
                   <div className="space-y-1.5">
                     <p className="text-xs font-bold tracking-[0.12em] text-[#8F2028] uppercase">
-                      Treasure Hall Discovery Game
+                      Treasure Hall
                     </p>
                     <h2 className="font-display text-2xl font-bold text-[#29231F] md:text-3xl">
                       Open Every Mystery Box!
@@ -1238,8 +1238,8 @@ export const MysteryBox: React.FC<MysteryBoxProps> = ({
                     <p className="text-sm font-bold text-[#FFF2D4]">
                       {standardBoxesDone &&
                       boxes.some((b) => b.rarity === 'Imperial' && !openedIds.includes(b.id))
-                        ? 'All 6 boxes open! The Grand Imperial Vault is unlocked!'
-                        : 'Tap any sealed treasure vessel to break its seal!'}
+                        ? 'Imperial Vault unlocked! Open the final chest.'
+                        : 'Tap any sealed chest to open it!'}
                     </p>
                     <p className="text-xs text-[#E5C17B]/90">
                       {score} pts earned · {solvedIds.length}/{boxes.length} curios collected

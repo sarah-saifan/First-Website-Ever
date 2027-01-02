@@ -146,7 +146,7 @@ export const AtelierLandingSection: React.FC<AtelierLandingSectionProps> = ({
               align="left"
             />
             <p className="text-xs font-semibold text-[#5A4735] md:text-sm">
-              Pick a playful bench to practice Lesson 5 &amp; Lesson 6 skills!
+              Choose a bench for Lesson 5 &amp; Lesson 6 practice.
             </p>
           </div>
         </div>

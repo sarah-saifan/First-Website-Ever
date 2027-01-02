@@ -280,9 +280,6 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                       Journey Map
                     </span>
                   </div>
-                  <p className="truncate text-[9px] font-bold text-[#8F2028] tracking-wider uppercase">
-                    Your Path to the Treasure
-                  </p>
                 </div>
               </div>
 
@@ -913,7 +910,7 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                     </div>
 
                     <p className="mt-3 rounded-lg border border-dashed border-[#8F5B1F]/35 bg-[#FAF4E8]/80 px-2.5 py-2 text-[9px] leading-relaxed text-[#5C4426]">
-                      All 6 Training World stops and all 6 Atelier benches save your progress automatically.
+                      Progress saves automatically.
                     </p>
                   </div>
                 </div>

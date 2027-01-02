@@ -208,7 +208,7 @@ export const DialoguePavilion: React.FC<DialoguePavilionProps> = ({
           <SourceBadge
             kind="additional"
             tone="light"
-            label="Additional Learning Support · Story Adaptation Scene"
+            label="Story Scene"
           />
         </div>
       )}

@@ -74,7 +74,7 @@ export const AdventureGate: React.FC<AdventureGateProps> = ({
           </div>
 
           <p className="text-xs font-medium tracking-[0.26em] text-[#E5C17B] uppercase">
-            Final Exam Sanctuary · Sealed Threshold
+            Final Exam · Locked
           </p>
 
           <div className="mt-4">
@@ -93,7 +93,7 @@ export const AdventureGate: React.FC<AdventureGateProps> = ({
           </div>
 
           <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#F1E5CC]/82 md:text-base">
-            Beyond this quiet gate waits the final examination uniting New HSK Course 1, Lessons 5 and 6. For now, the doors remain calmly sealed while your journey through the city unfolds.
+            Complete Lessons 5 and 6 to unlock the Final Exam.
           </p>
 
           {/* Two Required Chapter Seals Display */}
@@ -180,7 +180,7 @@ export const AdventureGate: React.FC<AdventureGateProps> = ({
               </div>
 
               <p className="mt-3 text-sm leading-relaxed text-[#29231F]/80">
-                This chamber is reserved for the comprehensive assessment covering listening, dates, daily abilities, phone numbers, and market conversations. No exam questions are active yet.
+                Final exam covering listening, dates, daily abilities, phone numbers, and market conversations — coming soon.
               </p>
             </div>
           )}

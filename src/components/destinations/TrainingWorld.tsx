@@ -87,14 +87,14 @@ const WORLD_LANDMARKS: LandmarkConfig[] = [
     en: 'Balloon Challenge',
     subtitle: 'Sky Terrace · Pop & Discover',
     description:
-      'Step onto the sunset sky terrace and pop painted silk balloons drifting over misty valleys to reveal mixed vocabulary, Pinyin, grammar, listening, and comprehension challenges.',
+      'Pop floating silk balloons to answer Chinese word, listening, and grammar questions.',
     sealChar: '球',
     sealPinyin: 'qiú',
     mapX: 18,
     mapY: 25,
     previewImage: TRAINING_WORLD_ASSETS.balloonFestival,
     zoneLabel: '01 · Sky Terrace',
-    availableText: '6–10 floating balloons · Redemption wave',
+    availableText: 'Floating balloon challenges',
   },
   {
     id: 'time-traveler',
@@ -103,7 +103,7 @@ const WORLD_LANDMARKS: LandmarkConfig[] = [
     en: 'Time Traveler',
     subtitle: 'Celestial Observatory · 3 Eras',
     description:
-      'Enter the bronze armillary sphere observatory to travel across Past, Present, and Future using dynamically generated dates, exact Gregorian weekdays, and leap-year gates.',
+      'Solve Chinese date and weekday puzzles across Past, Present, and Future.',
     sealChar: '时',
     sealPinyin: 'shí',
     mapX: 56,
@@ -119,7 +119,7 @@ const WORLD_LANDMARKS: LandmarkConfig[] = [
     en: 'Puzzle Master',
     subtitle: 'Woodcarver Workshop · Syntax Rail',
     description:
-      'Reorder beveled Chinese woodblocks directly on a carved rosewood rail around brass-locked anchor pins — or switch to Classic Sentence Builder mode inside the workshop.',
+      'Build Chinese sentences on a wooden puzzle rail or play Classic Sentence Builder.',
     sealChar: '拼',
     sealPinyin: 'pīn',
     mapX: 17,
@@ -135,7 +135,7 @@ const WORLD_LANDMARKS: LandmarkConfig[] = [
     en: 'Mystery Box',
     subtitle: 'Imperial Treasure Hall · Sealed Coffers',
     description:
-      'Walk the lantern-lit colonnade and break the wax seal on antique brocade pouches, jade chests, and porcelain jars concealing surprise Mandarin challenges.',
+      'Open sealed treasure boxes to solve surprise Mandarin challenges.',
     sealChar: '宝',
     sealPinyin: 'bǎo',
     mapX: 84,
@@ -151,7 +151,7 @@ const WORLD_LANDMARKS: LandmarkConfig[] = [
     en: 'Phone Chat Simulation',
     subtitle: 'Teahouse Bridge · Pinyin IME',
     description:
-      'Converse with textbook characters on a dusk-lit teahouse bridge using a realistic smartphone interface with an active curriculum-scoped Pinyin-to-Hanzi IME.',
+      'Chat with textbook characters using a smartphone and Pinyin-to-Hanzi keyboard.',
     sealChar: '信',
     sealPinyin: 'xìn',
     mapX: 59,
@@ -188,9 +188,19 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
 }) => {
   const [twState, setTwState] = useState<TrainingWorldSaveState>(() => loadTrainingWorldState());
   const [classicScores, setClassicScores] = useState<GameScoresMap>(() => loadGameScores());
-  const [activeId, setActiveId] = useState<ActiveViewId | null>(null);
+  const [activeId, setActiveId] = useState<ActiveViewId | null>(() => {
+    if (launchTarget && launchTarget.activityId && launchTarget.activityId !== 'atelier') {
+      return launchTarget.activityId as ActiveViewId;
+    }
+    return null;
+  });
   const [hoveredLandmark, setHoveredLandmark] = useState<SignatureActivityId | null>(null);
-  const [focusedLandmark, setFocusedLandmark] = useState<SignatureActivityId>('balloon');
+  const [focusedLandmark, setFocusedLandmark] = useState<SignatureActivityId>(() => {
+    if (launchTarget && launchTarget.activityId && launchTarget.activityId !== 'atelier') {
+      return launchTarget.activityId as SignatureActivityId;
+    }
+    return 'balloon';
+  });
   const [marketMode, setMarketMode] = useState<'match' | 'memory'>('match');
   const [puzzleMode, setPuzzleMode] = useState<'workshop' | 'classic'>('workshop');
   const atelierSectionRef = useRef<HTMLDivElement | null>(null);
@@ -714,7 +724,7 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
                       {signatureStars + classicStats.stars} Training Stars
                     </p>
                     <p className="text-[11px] text-[#E5C17B]/85">
-                      6 activities · 6 skill benches
+                      5 games · 6 skill benches
                     </p>
                   </div>
                 </div>
@@ -856,8 +866,6 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#E5C17B]/90">
                       <span>{activeLandmark.subtitle}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="text-[#F1E5CC]/75">{activeLandmark.availableText}</span>
                       {twState.sessions[activeLandmark.id] && (
                         <>
                           <span aria-hidden="true">·</span>

@@ -41,7 +41,7 @@ export const RewardsPavilion: React.FC<RewardsPavilionProps> = ({
             align="left"
           />
           <p className="text-sm text-[#F1E5CC]/82">
-            Collect carved crimson seals and glowing practice stars as you explore Lessons 5 and 6.
+            Earn seals and practice stars in Lessons 5 and 6.
           </p>
         </div>
 
@@ -63,7 +63,7 @@ export const RewardsPavilion: React.FC<RewardsPavilionProps> = ({
 
       {/* Explicit Separation Notice */}
       <div className="border-l-2 border-[#D5A34A] bg-[#10201E]/70 px-5 py-3 text-xs leading-relaxed text-[#F1E5CC]/82">
-        <strong className="text-[#E5C17B]">Note:</strong> Practice stars and achievement seals celebrate your learning journey and are kept completely separate from official final exam scores and leaderboard rankings. They never affect your exam result.
+        Practice stars and seals are separate from your final exam score.
       </div>
 
       {/* Carved Seal Collection Grid */}

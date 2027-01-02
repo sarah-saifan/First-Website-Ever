@@ -853,7 +853,7 @@ export const DialogueRoleplayGame: React.FC<DialogueRoleplayGameProps> = ({
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-[#8F5B1F] tabular-nums">
                     <span className="uppercase tracking-[0.1em]">
-                      {isStudyMode ? 'Guided Study · Unscored' : 'Live Conversation Challenge'}
+                      {isStudyMode ? 'Study · Unscored' : 'Challenge'}
                     </span>
                     <span>·</span>
                     <span>
@@ -970,11 +970,6 @@ export const DialogueRoleplayGame: React.FC<DialogueRoleplayGameProps> = ({
                         <AnnotatedProse text={activeScenario.contextSummaryEn} tone="dark" />
                       </p>
                     </div>
-                    {isStudyMode && (
-                      <span className="border border-[#182D2B]/30 bg-[#182D2B]/8 px-2.5 py-1 text-[11px] font-semibold text-[#182D2B]">
-                        Full Pinyin &amp; Intent Guide Shown
-                      </span>
-                    )}
                   </div>
                 </div>
               )}

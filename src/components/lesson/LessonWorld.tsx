@@ -519,20 +519,6 @@ export const LessonWorld: React.FC<LessonWorldProps> = ({
                       <Map className="h-3.5 w-3.5 text-[#E5C17B]" />
                       <span>Explore Scene</span>
                     </button>
-                    {isLesson6 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          stopSpeech();
-                          playChime('enter', muted);
-                          setL6StoryActive(true);
-                        }}
-                        className="inline-flex items-center gap-1.5 border border-[#E5C17B]/85 bg-[#182D2B] px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.1em] text-[#E5C17B] transition-colors hover:bg-[#8F2028] hover:text-[#F1E5CC]"
-                      >
-                        <Compass className="h-3.5 w-3.5" />
-                        <span>3D Street Mission</span>
-                      </button>
-                    )}
                     <button
                       type="button"
                       onClick={() => speakMandarin(narrative.guideLineZh, muted)}

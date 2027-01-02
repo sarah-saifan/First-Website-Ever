@@ -721,7 +721,7 @@ export const SentenceBuilderGame: React.FC<SentenceBuilderGameProps> = ({
                   </div>
 
                   <p className="text-xs font-medium text-[#29231F]/70 tabular-nums">
-                    {puzzles.length} Sentences · Pinyin stays visible on every tile ·{' '}
+                    {puzzles.length} Sentences ·{' '}
                     {mode === 'challenge'
                       ? `Up to ${maxScore} pts`
                       : 'Guided Practice'}
@@ -735,8 +735,8 @@ export const SentenceBuilderGame: React.FC<SentenceBuilderGameProps> = ({
                     </p>
                     <p className="text-xs leading-relaxed text-[#F1E5CC]/85">
                       {mode === 'challenge'
-                        ? 'Arrange Chinese words (with Hanzi and Pinyin) into natural Mandarin order to earn stars. Mistakes are saved to your Mistake Scroll.'
-                        : 'Practice building sentences with Hanzi, Pinyin, and optional English word glosses on every tile.'}
+                        ? 'Order Chinese words to earn stars. Mistakes save to Mistake Scroll.'
+                        : 'Practice building sentences with optional English word glosses.'}
                     </p>
                   </div>
 
@@ -761,8 +761,7 @@ export const SentenceBuilderGame: React.FC<SentenceBuilderGameProps> = ({
           {mode === 'study' && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-l-2 border-[#D5A34A] bg-[#182D2B]/70 px-4 py-2.5 text-xs text-[#F1E5CC]/85">
               <span>
-                <strong className="text-[#E5C17B]">Study Mode:</strong> Hanzi, Pinyin, and word
-                meanings are displayed for guided practice (scores are not saved in Study Mode).
+                <strong className="text-[#E5C17B]">Study Mode:</strong> Full guides shown (unscored).
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -936,8 +935,7 @@ export const SentenceBuilderGame: React.FC<SentenceBuilderGameProps> = ({
           <div className="space-y-2.5 border border-[#D5A34A]/25 bg-[#10201E]/85 p-5">
             {hasDistractors && (
               <p className="text-center text-[11px] text-[#E5C17B]/75">
-                {trayWords.length} tiles on tray · choose only the {targetSlotCount} words needed
-                (distractor tile included)
+                Choose {targetSlotCount} of {trayWords.length} tiles (1 extra word)
               </p>
             )}
             <div className="flex flex-wrap justify-center gap-3">
