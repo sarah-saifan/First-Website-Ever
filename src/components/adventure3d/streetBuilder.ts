@@ -260,60 +260,71 @@ function buildCeramicJar(scale = 1.0, color = 0x5c3422): THREE.Mesh {
   return mesh;
 }
 
+interface LanternSharedAssets {
+  cordGeo: THREE.CylinderGeometry;
+  capTopGeo: THREE.CylinderGeometry;
+  globeGeo: THREE.LatheGeometry;
+  capBotGeo: THREE.CylinderGeometry;
+  tasselGeo: THREE.CylinderGeometry;
+  tasselMat: THREE.MeshStandardMaterial;
+}
+
 function buildHangingLantern(
   silkMat: THREE.Material,
   goldMat: THREE.Material,
   haloMat: THREE.SpriteMaterial,
-  scale = 1.0
+  scale = 1.0,
+  shared?: LanternSharedAssets
 ): THREE.Group {
   const pivot = new THREE.Group();
+  const s = shared;
 
   const cord = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.014, 0.014, 0.38 * scale, 6),
+    s ? s.cordGeo : new THREE.CylinderGeometry(0.014, 0.014, 0.38, 6),
     goldMat
   );
-  cord.position.y = -0.19 * scale;
+  cord.position.y = -0.19;
   pivot.add(cord);
 
   const capTop = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.11 * scale, 0.14 * scale, 0.06 * scale, 12),
+    s ? s.capTopGeo : new THREE.CylinderGeometry(0.11, 0.14, 0.06, 12),
     goldMat
   );
-  capTop.position.y = -0.39 * scale;
+  capTop.position.y = -0.39;
   pivot.add(capTop);
 
-  // Sculpted ribbed lantern globe via LatheGeometry
   const lPts = [
-    new THREE.Vector2(0.10 * scale, -0.26 * scale),
-    new THREE.Vector2(0.21 * scale, -0.16 * scale),
-    new THREE.Vector2(0.25 * scale, 0.0),
-    new THREE.Vector2(0.21 * scale, 0.16 * scale),
-    new THREE.Vector2(0.10 * scale, 0.26 * scale),
+    new THREE.Vector2(0.10, -0.26),
+    new THREE.Vector2(0.21, -0.16),
+    new THREE.Vector2(0.25, 0.0),
+    new THREE.Vector2(0.21, 0.16),
+    new THREE.Vector2(0.10, 0.26),
   ];
-  const globe = new THREE.Mesh(new THREE.LatheGeometry(lPts, 16), silkMat);
-  globe.position.y = -0.66 * scale;
+  const globe = new THREE.Mesh(s ? s.globeGeo : new THREE.LatheGeometry(lPts, 16), silkMat);
+  globe.position.y = -0.66;
   pivot.add(globe);
 
   // Restrained warm silk halo (no washed-out bloom!)
   const halo = new THREE.Sprite(haloMat);
-  halo.scale.set(1.06 * scale, 1.06 * scale, 1);
-  halo.position.y = -0.66 * scale;
+  halo.scale.set(1.06, 1.06, 1);
+  halo.position.y = -0.66;
   pivot.add(halo);
 
   const capBot = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.12 * scale, 0.095 * scale, 0.055 * scale, 12),
+    s ? s.capBotGeo : new THREE.CylinderGeometry(0.12, 0.095, 0.055, 12),
     goldMat
   );
-  capBot.position.y = -0.93 * scale;
+  capBot.position.y = -0.93;
   pivot.add(capBot);
 
   const tassel = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.026 * scale, 0.048 * scale, 0.26 * scale, 8),
-    new THREE.MeshStandardMaterial({ color: 0x991e22, roughness: 0.85 })
+    s ? s.tasselGeo : new THREE.CylinderGeometry(0.026, 0.048, 0.26, 8),
+    s ? s.tasselMat : new THREE.MeshStandardMaterial({ color: 0x991e22, roughness: 0.85 })
   );
-  tassel.position.y = -1.09 * scale;
+  tassel.position.y = -1.09;
   pivot.add(tassel);
 
+  pivot.scale.setScalar(scale);
   return pivot;
 }
 
@@ -331,7 +342,8 @@ function buildStreetArchway(
   signTex: THREE.Texture,
   haloMat: THREE.SpriteMaterial,
   silkMat: THREE.Material,
-  swings: LanternSwingItem[]
+  swings: LanternSwingItem[],
+  sharedLantern?: LanternSharedAssets
 ): THREE.Group {
   const g = new THREE.Group();
   g.position.set(x, 0, 0);
@@ -354,7 +366,7 @@ function buildStreetArchway(
     ring.position.set(px, 5.15, 0);
     g.add(ring);
 
-    const l = buildHangingLantern(silkMat, goldMat, haloMat, 0.86);
+    const l = buildHangingLantern(silkMat, goldMat, haloMat, 0.86, sharedLantern);
     l.position.set(px * 0.72, 5.15, 0.56);
     g.add(l);
     swings.push({ pivot: l, phase: x + px, amp: 0.038 });
@@ -405,6 +417,24 @@ export function buildEveningStreet3D(
 ): Street3DHandles {
   const group = new THREE.Group();
   const lanternSwings: LanternSwingItem[] = [];
+
+  const lanternShared: LanternSharedAssets = {
+    cordGeo: new THREE.CylinderGeometry(0.014, 0.014, 0.38, 6),
+    capTopGeo: new THREE.CylinderGeometry(0.11, 0.14, 0.06, 12),
+    globeGeo: new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.10, -0.26),
+        new THREE.Vector2(0.21, -0.16),
+        new THREE.Vector2(0.25, 0.0),
+        new THREE.Vector2(0.21, 0.16),
+        new THREE.Vector2(0.10, 0.26),
+      ],
+      16
+    ),
+    capBotGeo: new THREE.CylinderGeometry(0.12, 0.095, 0.055, 12),
+    tasselGeo: new THREE.CylinderGeometry(0.026, 0.048, 0.26, 8),
+    tasselMat: new THREE.MeshStandardMaterial({ color: 0x991e22, roughness: 0.85 }),
+  };
 
   // ---- SHARED HIGH-DETAIL PROCEDURAL PBR MATERIALS ----
   const stoneMaps = tex.stoneStreet(16, 5);
@@ -676,7 +706,8 @@ export function buildEveningStreet3D(
     tex.createSignTexture('西街门', 'Xījiē mén', { bg: '#182d2b' }),
     haloMat,
     lanternSilkMat,
-    lanternSwings
+    lanternSwings,
+    lanternShared
   );
   const eastArch = buildStreetArchway(
     17.6,
@@ -689,7 +720,8 @@ export function buildEveningStreet3D(
     tex.createSignTexture('华灯夜市', 'Huádēng yèshì', { bg: '#6e1c21' }),
     haloMat,
     lanternSilkMat,
-    lanternSwings
+    lanternSwings,
+    lanternShared
   );
   group.add(westArch, eastArch);
 
@@ -914,7 +946,7 @@ export function buildEveningStreet3D(
     }
 
     for (const lx of [-w * 0.37, w * 0.37]) {
-      const lantern = buildHangingLantern(lanternSilkMat, goldMat, haloMat, 0.76);
+      const lantern = buildHangingLantern(lanternSilkMat, goldMat, haloMat, 0.76, lanternShared);
       lantern.position.set(lx, 0.56 + f1h - 0.22, d * 0.5 + 1.28);
       house.add(lantern);
       lanternSwings.push({ pivot: lantern, phase: x + lx, amp: 0.036 });
@@ -1595,7 +1627,7 @@ export function buildEveningStreet3D(
 
     for (let t = 0.2; t <= 0.8; t += 0.2) {
       const pt = curve.getPoint(t);
-      const l = buildHangingLantern(lanternSilkMat, goldMat, haloMat, 0.90);
+      const l = buildHangingLantern(lanternSilkMat, goldMat, haloMat, 0.90, lanternShared);
       l.position.copy(pt);
       group.add(l);
       lanternSwings.push({ pivot: l, phase: si * 1.4 + t * 6.0, amp: 0.044 });

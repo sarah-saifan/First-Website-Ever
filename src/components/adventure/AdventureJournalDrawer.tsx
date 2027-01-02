@@ -1,6 +1,6 @@
 import React from 'react';
-import { Backpack, BookOpen, Check, Compass, Lock, MapPin, ScrollText, Users, X } from 'lucide-react';
-import { L6StoryState, deriveL6QuestSteps } from '../../data/storyState';
+import { Backpack, BookOpen, Check, Compass, Lock, MapPin, ScrollText, Sparkles, Users, X } from 'lucide-react';
+import { L6StoryState, deriveL6OptionalMissions, deriveL6QuestSteps } from '../../data/storyState';
 import { LESSON_WORLDS } from '../../data/lessonWorlds';
 import { ChineseText } from '../ChineseText';
 import { VocabIllustration } from '../VocabIllustration';
@@ -25,7 +25,11 @@ export const AdventureJournalDrawer: React.FC<AdventureJournalDrawerProps> = ({
   onClose,
   onResetStory,
 }) => {
-  const questSteps = deriveL6QuestSteps(story.flags);
+  const questSteps = deriveL6QuestSteps(story.flags, story.discoveredLocations);
+  const optionalMissions = deriveL6OptionalMissions(story.flags);
+  const completedCount = questSteps.filter((s) => s.status === 'completed').length;
+  const optionalDoneCount = optionalMissions.filter((m) => m.completed).length;
+
   const [charLiMin, charChenAyi] = LESSON_WORLDS['lesson-6'].characters;
   const [charMrLin] = LESSON_WORLDS['lesson-5'].characters;
   const chars = [
@@ -95,32 +99,37 @@ export const AdventureJournalDrawer: React.FC<AdventureJournalDrawerProps> = ({
         </div>
 
         <div className="flex-1 space-y-7 p-6">
-          {/* Quest Progression */}
+          {/* Core Mission Checklist */}
           <section className="space-y-3">
-            <div className="flex items-center gap-2 text-xs font-semibold tracking-[0.16em] text-[#8F2028] uppercase">
-              <Compass className="h-4 w-4" />
-              <span>Story Objectives</span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold tracking-[0.16em] text-[#8F2028] uppercase">
+                <Compass className="h-4 w-4" />
+                <span>Main Story Missions</span>
+              </div>
+              <span className="border border-[#182D2B]/30 bg-[#182D2B]/10 px-2 py-0.5 text-[10px] font-bold text-[#182D2B] tabular-nums">
+                {completedCount}/{questSteps.length} Complete
+              </span>
             </div>
 
             <div className="space-y-2.5">
-              {questSteps.map((step) => (
+              {questSteps.map((step, idx) => (
                 <div
                   key={step.id}
                   className={`flex items-start gap-3 border p-3.5 transition-colors ${
                     step.status === 'active'
-                      ? 'border-[#8F2028] bg-[#F3DFC8]/75 shadow-sm'
+                      ? 'border-[#8F2028] bg-[#F3DFC8]/85 shadow-sm'
                       : step.status === 'completed'
-                      ? 'border-[#182D2B]/30 bg-[#182D2B]/8'
-                      : 'border-[#29231F]/12 bg-white/45 opacity-60'
+                      ? 'border-[#182D2B]/35 bg-[#182D2B]/10'
+                      : 'border-[#29231F]/12 bg-white/50 opacity-70'
                   }`}
                 >
                   <span
-                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] ${
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold ${
                       step.status === 'completed'
                         ? 'border-[#182D2B] bg-[#182D2B] text-[#E5C17B]'
                         : step.status === 'active'
                         ? 'border-[#8F2028] bg-[#8F2028] text-[#F1E5CC]'
-                        : 'border-[#29231F]/30 text-[#29231F]/40'
+                        : 'border-[#29231F]/30 text-[#29231F]/45'
                     }`}
                   >
                     {step.status === 'completed' ? (
@@ -128,26 +137,112 @@ export const AdventureJournalDrawer: React.FC<AdventureJournalDrawerProps> = ({
                     ) : step.status === 'locked' ? (
                       <Lock className="h-2.5 w-2.5" />
                     ) : (
-                      '•'
+                      idx + 1
                     )}
                   </span>
 
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <ChineseText
+                        zh={step.zh}
+                        pinyin={step.pinyin}
+                        en={step.en}
+                        size="xs"
+                        tone="dark"
+                        align="left"
+                        zhClassName="text-sm leading-none"
+                        pinyinClassName="text-[10px] text-[#8F5B1F]"
+                        enClassName="text-xs font-semibold text-[#29231F]"
+                      />
+                      <span
+                        className={`shrink-0 border px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase ${
+                          step.status === 'completed'
+                            ? 'border-[#182D2B]/40 bg-[#182D2B] text-[#E5C17B]'
+                            : step.status === 'active'
+                            ? 'border-[#8F2028] bg-[#8F2028] text-[#F1E5CC]'
+                            : 'border-[#29231F]/20 bg-white/70 text-[#29231F]/55'
+                        }`}
+                      >
+                        {step.status === 'completed'
+                          ? 'Completed'
+                          : step.status === 'active'
+                          ? step.progressLabel || 'Active'
+                          : 'Upcoming'}
+                      </span>
+                    </div>
+
+                    {step.status === 'active' ? (
+                      <div className="space-y-0.5 pt-0.5 text-[11px] leading-snug text-[#29231F]/85">
+                        <p>
+                          <span className="font-semibold text-[#8F2028]">Where:</span> {step.whereEn}
+                        </p>
+                        <p>
+                          <span className="font-semibold text-[#182D2B]">Do:</span> {step.whatEn}
+                        </p>
+                        <p className="text-[10px] text-[#5A4735]">
+                          <span className="font-semibold">Goal:</span> {step.successEn}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="pt-0.5 text-[11px] leading-relaxed text-[#29231F]/72">
+                        {step.detailEn}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Optional Side Explorations */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold tracking-[0.16em] text-[#8F5B1F] uppercase">
+                <Sparkles className="h-4 w-4" />
+                <span>Optional Explorations</span>
+              </div>
+              <span className="border border-[#D5A34A]/45 bg-white/70 px-2 py-0.5 text-[10px] font-semibold text-[#8F5B1F] tabular-nums">
+                {optionalDoneCount}/{optionalMissions.length} Bonus
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              {optionalMissions.map((opt) => (
+                <div
+                  key={opt.id}
+                  className={`flex items-start justify-between gap-3 border p-3 ${
+                    opt.completed
+                      ? 'border-[#182D2B]/30 bg-[#182D2B]/8'
+                      : 'border-[#D5A34A]/35 bg-white/65'
+                  }`}
+                >
                   <div className="min-w-0 flex-1 space-y-0.5">
-                    <ChineseText
-                      zh={step.zh}
-                      pinyin={step.pinyin}
-                      en={step.en}
-                      size="xs"
-                      tone="dark"
-                      align="left"
-                      zhClassName="text-sm leading-none"
-                      pinyinClassName="text-[10px] text-[#8F5B1F]"
-                      enClassName="text-xs font-semibold text-[#29231F]"
-                    />
-                    <p className="pt-0.5 text-[11px] leading-relaxed text-[#29231F]/75">
-                      {step.detailEn}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ChineseText
+                        zh={opt.zh}
+                        pinyin={opt.pinyin}
+                        en={opt.en}
+                        size="xs"
+                        tone="dark"
+                        align="left"
+                        zhClassName="text-xs leading-none"
+                        pinyinClassName="text-[9.5px] text-[#8F5B1F]"
+                        enClassName="text-[11px] font-semibold text-[#29231F]"
+                      />
+                    </div>
+                    <p className="text-[10.5px] text-[#5A4735]">
+                      {opt.whereEn} · {opt.rewardEn}
                     </p>
                   </div>
+                  <span
+                    className={`shrink-0 border px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase ${
+                      opt.completed
+                        ? 'border-[#182D2B] bg-[#182D2B] text-[#E5C17B]'
+                        : 'border-[#D5A34A]/50 bg-[#F4EAD5] text-[#8F5B1F]'
+                    }`}
+                  >
+                    {opt.completed ? 'Done' : 'Optional'}
+                  </span>
                 </div>
               ))}
             </div>

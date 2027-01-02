@@ -317,6 +317,7 @@ export const Lesson6StorySlice: React.FC<Lesson6StorySliceProps> = ({
                 ...prev,
                 flags: {
                   ...prev.flags,
+                  talkedToAuntie: true,
                   deliveredToLiMin: true,
                   exchangedPhone: true,
                 },
@@ -597,6 +598,22 @@ export const Lesson6StorySlice: React.FC<Lesson6StorySliceProps> = ({
         ? prev.discoveredLocations
         : [...prev.discoveredLocations, 'food-stall'],
     }));
+    if (s.flags.completedDinner) {
+      setDialogue({
+        speakerNameZh: liMin.zh,
+        speakerNamePinyin: liMin.pinyin,
+        speakerNameEn: liMin.en,
+        speakerPortrait: liMin.portraitUrl,
+        sourceTag: 'textbook',
+        textbookZh: '我们去那边吃晚饭吧。',
+        textbookPinyin: 'Wǒmen qù nàbiān chī wǎnfàn ba.',
+        narrationEn:
+          'Chapter already complete! Feel free to keep exploring the lantern street, review phrases in your Journal, or visit the study pavilions.',
+        continueLabel: 'Continue Exploring',
+        onContinue: () => setDialogue(null),
+      });
+      return;
+    }
     setDialogue({
       speakerNameZh: chenAyi.zh,
       speakerNamePinyin: chenAyi.pinyin,
@@ -615,6 +632,7 @@ export const Lesson6StorySlice: React.FC<Lesson6StorySliceProps> = ({
           en: 'Complete the evening dinner chapter!',
           isTextbook: true,
           onSelect: () => {
+            const firstCompletion = !storyRef.current.flags.completedDinner;
             playChime('seal', mutedRef.current);
             speakMandarin('我们去那边吃晚饭吧。', mutedRef.current);
             setStory((prev) => ({
@@ -630,7 +648,10 @@ export const Lesson6StorySlice: React.FC<Lesson6StorySliceProps> = ({
                 'Completed The Lost Shopping List chapter over warm dinner with Li Min and Auntie Chen!'
               ),
             }));
-            onZoneComplete?.('lesson-6:vocab');
+            if (firstCompletion) {
+              onZoneComplete?.('lesson-6:vocab');
+              onZoneComplete?.('lesson-6:story-3d');
+            }
             notifyWorld('华灯夜市成', 'Huádēng yèshì chéng', 'Chapter Complete!');
             setDialogue({
               speakerNameZh: liMin.zh,
@@ -662,6 +683,19 @@ export const Lesson6StorySlice: React.FC<Lesson6StorySliceProps> = ({
     }));
 
     if (s.flags.collectedMilk && s.flags.collectedBaozi) {
+      if (!s.flags.talkedToAuntie) {
+        playChime('seal', mutedRef.current);
+        speakMandarin('那边的晚饭很好吃，祝你玩得开心！', mutedRef.current);
+        setStory((prev) => ({
+          ...prev,
+          flags: { ...prev.flags, talkedToAuntie: true },
+          storyLog: logEntry(
+            prev,
+            'Checked in with Auntie Chen after gathering both milk and steamed buns.'
+          ),
+        }));
+        notifyWorld('超市任务完成', 'Chāoshì rènwu wánchéng', 'Supermarket Complete!');
+      }
       setDialogue({
         speakerNameZh: chenAyi.zh,
         speakerNamePinyin: chenAyi.pinyin,
@@ -671,8 +705,8 @@ export const Lesson6StorySlice: React.FC<Lesson6StorySliceProps> = ({
         textbookZh: '那边的晚饭很好吃，祝你玩得开心！',
         textbookPinyin: 'Nàbiān de wǎnfàn hěn hǎochī, zhù nǐ wán de kāixīn!',
         narrationEn:
-          'You have both milk and steamed buns in your Travel Bag. Walk down to the west exit door to bring them back to Li Min!',
-        continueLabel: 'Got It',
+          'You have both milk and steamed buns in your Travel Bag! Walk down to the west exit door to bring them back to Li Min.',
+        continueLabel: 'Return to Street',
         onContinue: () => setDialogue(null),
       });
       return;
@@ -1007,7 +1041,14 @@ export const Lesson6StorySlice: React.FC<Lesson6StorySliceProps> = ({
     let rafId = 0;
     let lastTime = performance.now();
 
+    let disposed = false;
+    const scheduleNext = () => {
+      if (disposed || document.hidden) return;
+      rafId = window.requestAnimationFrame(tick);
+    };
+
     const tick = (now: number) => {
+      if (disposed || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
 
@@ -1094,11 +1135,27 @@ export const Lesson6StorySlice: React.FC<Lesson6StorySliceProps> = ({
         }
       }
 
-      rafId = window.requestAnimationFrame(tick);
+      scheduleNext();
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        window.cancelAnimationFrame(rafId);
+        keysRef.current.clear();
+        dpadRef.current = { up: false, down: false, left: false, right: false };
+      } else if (!disposed) {
+        lastTime = performance.now();
+        scheduleNext();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    scheduleNext();
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.cancelAnimationFrame(rafId);
+    };
   }, [commitPosition]);
 
   const nearest = useMemo(
@@ -1211,7 +1268,7 @@ export const Lesson6StorySlice: React.FC<Lesson6StorySliceProps> = ({
     playChime('select', muted);
   };
 
-  const activeObj = getActiveObjective(story.flags);
+  const activeObj = getActiveObjective(story.flags, story.currentScene, story.discoveredLocations);
   const bothCollected = story.flags.collectedMilk && story.flags.collectedBaozi;
   const sceneBg = isStreet
     ? '/src/assets/images/lesson6_shopping_street_1798734760832.webp'

@@ -9,8 +9,11 @@ import {
   Backpack,
   BookOpen,
   Check,
+  ChevronDown,
+  ChevronUp,
   Compass,
   Layers,
+  MapPin,
   Minus,
   Plus,
   RotateCcw,
@@ -126,6 +129,7 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
   const [signFeedback, setSignFeedback] = useState<string | null>(null);
   const [pickupBanner, setPickupBanner] = useState<PickupBannerState | null>(null);
   const [showCompletionModal, setShowCompletionModal] = useState(false);
+  const [missionExpanded, setMissionExpanded] = useState(false);
   const [showTouchControls, setShowTouchControls] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return window.innerWidth < 1024 || window.matchMedia?.('(pointer: coarse)').matches;
@@ -137,6 +141,8 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
   const mutedRef = useRef(muted);
   const activeSceneRef = useRef<'street' | 'supermarket'>(activeScene);
   const uiBlockedRef = useRef(false);
+  const modalCoversRef = useRef(false);
+  const resumeLoopRef = useRef<() => void>(() => {});
   const bannerTimerRef = useRef<number | null>(null);
   const transientTimersRef = useRef<number[]>([]);
 
@@ -182,6 +188,15 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
       showSignPuzzle ||
       showCompletionModal ||
       sceneFade
+  );
+
+  const modalCoversScene = Boolean(
+    showBag ||
+      showJournal ||
+      showListSlip ||
+      showNoticeModal ||
+      showSignPuzzle ||
+      showCompletionModal
   );
 
   const scheduleTimer = useCallback((fn: () => void, ms: number) => {
@@ -251,6 +266,13 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
       resetTouchMovement();
     }
   }, [resetTouchMovement, uiBlocked]);
+
+  useEffect(() => {
+    modalCoversRef.current = modalCoversScene;
+    if (!modalCoversScene) {
+      resumeLoopRef.current();
+    }
+  }, [modalCoversScene]);
 
   useEffect(() => {
     return () => {
@@ -486,6 +508,7 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
                 ...prev,
                 flags: {
                   ...prev.flags,
+                  talkedToAuntie: true,
                   deliveredToLiMin: true,
                   exchangedPhone: true,
                 },
@@ -780,6 +803,11 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
         ? prev.discoveredLocations
         : [...prev.discoveredLocations, 'food-stall'],
     }));
+    if (s.flags.completedDinner) {
+      playGameSfx('ui', mutedRef.current);
+      setShowCompletionModal(true);
+      return;
+    }
     setDialogue({
       speakerNameZh: chenAyi.zh,
       speakerNamePinyin: chenAyi.pinyin,
@@ -798,6 +826,7 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
           en: 'Complete the evening dinner chapter!',
           isTextbook: true,
           onSelect: () => {
+            const firstCompletion = !storyRef.current.flags.completedDinner;
             playGameSfx('quest', mutedRef.current);
             speakMandarin('我们去那边吃晚饭吧。', mutedRef.current);
             setStory((prev) => ({
@@ -813,8 +842,10 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
                 'Completed The Lost Shopping List over warm dinner with Li Min and Auntie Chen!'
               ),
             }));
-            onZoneComplete?.('lesson-6:vocab');
-            onZoneComplete?.('lesson-6:story-3d');
+            if (firstCompletion) {
+              onZoneComplete?.('lesson-6:vocab');
+              onZoneComplete?.('lesson-6:story-3d');
+            }
             showFloatingBanner({
               zh: '华灯夜市成',
               pinyin: 'Huádēng yèshì chéng',
@@ -828,7 +859,7 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
         },
       ],
     });
-  }, [chenAyi, liMin, onZoneComplete, showFloatingBanner]);
+  }, [chenAyi, onZoneComplete, showFloatingBanner]);
 
   const handleTalkAuntie = useCallback(() => {
     const s = storyRef.current;
@@ -841,6 +872,25 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     }));
 
     if (s.flags.collectedMilk && s.flags.collectedBaozi) {
+      if (!s.flags.talkedToAuntie) {
+        playGameSfx('quest', mutedRef.current);
+        speakMandarin('那边的晚饭很好吃，祝你玩得开心！', mutedRef.current);
+        setStory((prev) => ({
+          ...prev,
+          flags: { ...prev.flags, talkedToAuntie: true },
+          storyLog: logEntry(
+            prev,
+            'Checked out milk and steamed buns with Auntie Chen! Head out to Li Min.'
+          ),
+        }));
+        showFloatingBanner({
+          zh: '超市任务完成',
+          pinyin: 'Chāoshì rènwu wánchéng',
+          en: 'Supermarket Mission Complete!',
+          noteEn: 'Head through the front door behind you to deliver to Li Min.',
+          accent: 'crimson',
+        }, 4200);
+      }
       setDialogue({
         speakerNameZh: chenAyi.zh,
         speakerNamePinyin: chenAyi.pinyin,
@@ -850,8 +900,8 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
         textbookZh: '那边的晚饭很好吃，祝你玩得开心！',
         textbookPinyin: 'Nàbiān de wǎnfàn hěn hǎochī, zhù nǐ wán de kāixīn!',
         narrationEn:
-          'You have both milk and steamed buns! Walk toward the front doorway behind you to return to the lantern street.',
-        continueLabel: 'Got It',
+          'You have both milk and steamed buns packed! Walk toward the front doorway behind you to return to Li Min.',
+        continueLabel: 'Return to Street',
         onContinue: () => setDialogue(null),
       });
       return;
@@ -948,7 +998,8 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     }
 
     const willHaveBoth = s.flags.collectedBaozi;
-    playGameSfx('pickup', mutedRef.current);
+    const marketDoneNow = willHaveBoth && s.flags.talkedToAuntie;
+    playGameSfx(marketDoneNow ? 'quest' : 'pickup', mutedRef.current);
     speakMandarin('牛奶', mutedRef.current);
     setStory((prev) => {
       const nextFlags = { ...prev.flags, collectedMilk: true };
@@ -980,12 +1031,18 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
       vocabId: 'l6-niunai',
       zh: '牛奶',
       pinyin: 'niúnǎi',
-      en: willHaveBoth ? 'Milk Collected · All Items Ready!' : 'Milk Added to Bag (1/2)',
-      noteEn: willHaveBoth
+      en: marketDoneNow
+        ? 'Supermarket Complete · All Items (2/2)!'
+        : willHaveBoth
+        ? '2/2 Collected · Check in with Auntie Chen'
+        : 'Milk Added to Bag (1/2)',
+      noteEn: marketDoneNow
         ? 'Head to the exit doorway behind you to meet Li Min.'
+        : willHaveBoth
+        ? 'Greet Auntie Chen at the counter (or head to the exit).'
         : 'Walk right to the bamboo steamer for steamed buns.',
       accent: willHaveBoth ? 'crimson' : 'gold',
-    }, 4000);
+    }, 4200);
   }, [showFloatingBanner]);
 
   // Non-blocking immediate item pickup — physically removes 3D buns from steamer
@@ -1007,7 +1064,8 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     }
 
     const willHaveBoth = s.flags.collectedMilk;
-    playGameSfx('pickup', mutedRef.current);
+    const marketDoneNow = willHaveBoth && s.flags.talkedToAuntie;
+    playGameSfx(marketDoneNow ? 'quest' : 'pickup', mutedRef.current);
     speakMandarin('包子', mutedRef.current);
     setStory((prev) => {
       const nextFlags = { ...prev.flags, collectedBaozi: true };
@@ -1039,12 +1097,18 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
       vocabId: 'l6-baozi',
       zh: '包子',
       pinyin: 'bāozi',
-      en: willHaveBoth ? 'Steamed Buns · All Items Ready!' : 'Steamed Buns Added (1/2)',
-      noteEn: willHaveBoth
+      en: marketDoneNow
+        ? 'Supermarket Complete · All Items (2/2)!'
+        : willHaveBoth
+        ? '2/2 Collected · Check in with Auntie Chen'
+        : 'Steamed Buns Added (1/2)',
+      noteEn: marketDoneNow
         ? 'Head to the exit doorway behind you to meet Li Min.'
+        : willHaveBoth
+        ? 'Greet Auntie Chen at the counter (or head to the exit).'
         : 'Walk left to the chilled cabinet for milk.',
       accent: willHaveBoth ? 'crimson' : 'gold',
-    }, 4000);
+    }, 4200);
   }, [showFloatingBanner]);
 
   const handleInspectSnacks = useCallback(() => {
@@ -1093,9 +1157,22 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
         case 'prop-food-stall':
           handleOpenFoodStall();
           break;
-        case 'door-exit':
+        case 'door-exit': {
+          const sExit = storyRef.current;
           transitionScene('street');
+          if (sExit.flags.collectedMilk && sExit.flags.collectedBaozi && !sExit.flags.exchangedPhone) {
+            scheduleTimer(() => {
+              showFloatingBanner({
+                zh: '找李敏交差',
+                pinyin: 'Zhǎo Lǐ Mǐn jiāochāi',
+                en: 'Return to Li Min',
+                noteEn: 'Walk east along the street to deliver milk & buns.',
+                accent: 'gold',
+              }, 3400);
+            }, 460);
+          }
           break;
+        }
         case 'npc-auntie':
           handleTalkAuntie();
           break;
@@ -1108,17 +1185,53 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
         case 'item-snacks':
           handleInspectSnacks();
           break;
-        case 'prop-sign':
-          playGameSfx('ui', mutedRef.current);
-          setSignFeedback(null);
-          setSignPicked([]);
-          setShowSignPuzzle(true);
+        case 'prop-sign': {
+          const sSign = storyRef.current;
+          if (sSign.flags.arrangedSign) {
+            playGameSfx('dialogue', mutedRef.current);
+            speakMandarin('我去超市买牛奶。', mutedRef.current);
+            setDialogue({
+              speakerNameZh: chenAyi.zh,
+              speakerNamePinyin: chenAyi.pinyin,
+              speakerNameEn: chenAyi.en,
+              speakerPortrait: chenAyi.portraitUrl,
+              sourceTag: 'textbook',
+              textbookZh: '我去超市买牛奶。',
+              textbookPinyin: 'Wǒ qù chāoshì mǎi niúnǎi.',
+              narrationEn:
+                'Auntie Chen’s wooden signboard is already restored and hanging straight! (Optional Exploration Done)',
+              choices: [
+                {
+                  id: 'replay-sign-puzzle',
+                  en: 'Practice the signboard puzzle again',
+                  onSelect: () => {
+                    setDialogue(null);
+                    setSignFeedback(null);
+                    setSignPicked([]);
+                    setShowSignPuzzle(true);
+                  },
+                },
+                {
+                  id: 'close-sign',
+                  en: 'Continue exploring',
+                  onSelect: () => setDialogue(null),
+                },
+              ],
+            });
+          } else {
+            playGameSfx('ui', mutedRef.current);
+            setSignFeedback(null);
+            setSignPicked([]);
+            setShowSignPuzzle(true);
+          }
           break;
+        }
         default:
           break;
       }
     },
     [
+      chenAyi,
       handleEnterSupermarket,
       handleInspectNoticeBoard,
       handleInspectSnacks,
@@ -1128,6 +1241,8 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
       handleTalkAuntie,
       handleTalkLiMin,
       handleTalkMrLin,
+      scheduleTimer,
+      showFloatingBanner,
       transitionScene,
     ]
   );
@@ -1152,6 +1267,10 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     let disposed = false;
     let frameId = 0;
 
+    const isCoarseMobile =
+      window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768;
+    const isLiteGpu = isSoftwareGl || isCoarseMobile;
+
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
       powerPreference: 'high-performance',
@@ -1159,7 +1278,13 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.04;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(
+      isSoftwareGl
+        ? 1
+        : isCoarseMobile
+        ? Math.min(window.devicePixelRatio, 1.5)
+        : Math.min(window.devicePixelRatio, 2)
+    );
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.display = 'block';
@@ -1180,7 +1305,9 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     scene.fog = new THREE.FogExp2(0x16202e, 0.0155);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const roomEnv = new RoomEnvironment();
+    const envTex = pmrem.fromScene(roomEnv, 0.04).texture;
+    roomEnv.dispose();
     scene.environment = envTex;
     pmrem.dispose();
 
@@ -1198,7 +1325,8 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     moonKey.position.set(12, 18, 10);
     if (!isSoftwareGl) {
       moonKey.castShadow = true;
-      moonKey.shadow.mapSize.set(1024, 1024);
+      const shadowRes = isCoarseMobile ? 512 : 1024;
+      moonKey.shadow.mapSize.set(shadowRes, shadowRes);
       moonKey.shadow.camera.left = -22;
       moonKey.shadow.camera.right = 22;
       moonKey.shadow.camera.top = 16;
@@ -1216,8 +1344,8 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     scene.add(rimLight);
 
     const tex = createTextureRegistry(renderer.capabilities.getMaxAnisotropy());
-    const streetHandles = buildEveningStreet3D(tex, isSoftwareGl);
-    const marketHandles = buildSupermarket3D(tex, isSoftwareGl);
+    const streetHandles = buildEveningStreet3D(tex, isLiteGpu);
+    const marketHandles = buildSupermarket3D(tex, isLiteGpu);
 
     scene.add(streetHandles.group);
     scene.add(marketHandles.group);
@@ -1271,12 +1399,15 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
         rimLight.intensity = 0.24;
       }
     };
-    applySceneVisibility(activeSceneRef.current);
-    sceneSwitchRef.current = applySceneVisibility;
 
+    // Warm up BOTH street & supermarket shaders during initial mount so switching indoors never stalls
     if (!isSoftwareGl) {
+      streetHandles.group.visible = true;
+      marketHandles.group.visible = true;
       renderer.compile(scene, camera);
     }
+    applySceneVisibility(activeSceneRef.current);
+    sceneSwitchRef.current = applySceneVisibility;
 
     // ---- Camera Drag Orbit, Wheel Zoom & 3D Click/Tap Raycasting ----
     const onPointerDown = (e: PointerEvent) => {
@@ -1450,10 +1581,52 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     };
 
     const clock = new THREE.Clock();
+    let loopPaused = false;
     setWebglReady(true);
 
+    const scheduleFrame = () => {
+      if (disposed || document.hidden || modalCoversRef.current) {
+        loopPaused = true;
+        return;
+      }
+      loopPaused = false;
+      if (isSoftwareGl) {
+        afterDraw(tick);
+      } else {
+        frameId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const resumeLoop = () => {
+      if (disposed || document.hidden || modalCoversRef.current) return;
+      if (loopPaused) {
+        clock.getDelta();
+        loopPaused = false;
+        frameId = window.requestAnimationFrame(tick);
+      }
+    };
+    resumeLoopRef.current = resumeLoop;
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        loopPaused = true;
+        window.cancelAnimationFrame(frameId);
+        window.clearTimeout(frameId);
+        keysRef.current.clear();
+        simRef.current.orbitPointerId = null;
+        simRef.current.dragging = false;
+        resetTouchMovement();
+      } else {
+        resumeLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     const tick = () => {
-      if (disposed) return;
+      if (disposed || document.hidden || modalCoversRef.current) {
+        loopPaused = true;
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, clock.getDelta()));
       const elapsed = clock.elapsedTime;
       const sim = simRef.current;
@@ -1582,11 +1755,7 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
 
       renderer.render(scene, camera);
 
-      if (isSoftwareGl) {
-        afterDraw(tick);
-      } else {
-        frameId = window.requestAnimationFrame(tick);
-      }
+      scheduleFrame();
     };
 
     // Snap camera nicely to initial player framing
@@ -1597,13 +1766,28 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     );
     camera.lookAt(simRef.current.x, 1.48, simRef.current.z);
 
-    tick();
+    // Render initial frame once even if an overlay starts open
+    renderer.render(scene, camera);
+    scheduleFrame();
+
+    const disposeMaterialAndTextures = (mat: THREE.Material) => {
+      const m = mat as unknown as Record<string, unknown>;
+      for (const slot of ['map', 'bumpMap', 'roughnessMap', 'emissiveMap', 'alphaMap', 'normalMap', 'metalnessMap']) {
+        const texCandidate = m[slot];
+        if (texCandidate && typeof (texCandidate as THREE.Texture).dispose === 'function') {
+          (texCandidate as THREE.Texture).dispose();
+        }
+      }
+      mat.dispose();
+    };
 
     return () => {
       disposed = true;
+      resumeLoopRef.current = () => {};
       window.cancelAnimationFrame(frameId);
       window.clearTimeout(frameId);
       ro.disconnect();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
@@ -1617,13 +1801,19 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
       envTex.dispose();
       tex.disposeAll();
       scene.traverse((obj) => {
-        if ((obj as THREE.Mesh).isMesh) {
-          const mesh = obj as THREE.Mesh;
-          mesh.geometry?.dispose();
-          if (Array.isArray(mesh.material)) {
-            mesh.material.forEach((m) => m.dispose());
+        const maybeInst = obj as THREE.InstancedMesh;
+        if (maybeInst.isInstancedMesh) {
+          maybeInst.dispose();
+        }
+        const renderable = obj as THREE.Mesh & THREE.Points & THREE.Sprite & THREE.Line;
+        if (renderable.geometry && typeof renderable.geometry.dispose === 'function') {
+          renderable.geometry.dispose();
+        }
+        if (renderable.material) {
+          if (Array.isArray(renderable.material)) {
+            renderable.material.forEach(disposeMaterialAndTextures);
           } else {
-            mesh.material?.dispose();
+            disposeMaterialAndTextures(renderable.material);
           }
         }
       });
@@ -1808,8 +1998,9 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     );
   }
 
-  const questSteps = deriveL6QuestSteps(story.flags);
-  const activeObj = getActiveObjective(story.flags);
+  const questSteps = deriveL6QuestSteps(story.flags, story.discoveredLocations);
+  const completedSteps = questSteps.filter((s) => s.status === 'completed').length;
+  const activeObj = getActiveObjective(story.flags, activeScene, story.discoveredLocations);
   const isStreet = activeScene === 'street';
 
   return (
@@ -1845,52 +2036,88 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
         </div>
       )}
 
-      {/* TOP-LEFT: Ultra-Slim Floating Objective Strip (zero backdrop-blur over WebGL) */}
-      <button
-        type="button"
-        onClick={() => {
-          playGameSfx('ui', muted);
-          setShowBag(false);
-          setShowJournal(true);
-        }}
-        className="group absolute left-3 top-3 z-20 flex max-w-[calc(100vw-10.5rem)] flex-col gap-1 border border-[#D5A34A]/32 bg-[#0C1817]/78 px-3 py-1.5 text-left shadow-[0_6px_18px_rgba(0,0,0,0.34)] transition-colors hover:border-[#E5C17B]/70 hover:bg-[#112220]/90 sm:left-4 sm:top-3.5 sm:max-w-[264px]"
-        aria-label="Open Travel Journal and objectives"
-      >
-        <div className="flex items-center justify-between gap-2.5">
-          <ChineseText
-            zh={isStreet ? '华灯夜市' : '街角超市'}
-            pinyin={isStreet ? 'Huádēng yèshì' : 'Jiējiǎo chāoshì'}
-            size="xs"
-            tone="light"
-            align="left"
-            zhClassName="text-[11px] font-semibold leading-none text-[#E5C17B]"
-            pinyinClassName="text-[8px] text-[#E5C17B]/70 mt-0.5"
-          />
-          {/* Minimal 5-Step Quest Dots */}
-          <div className="flex items-center gap-1" aria-label="Quest progress">
-            {questSteps.map((step) => (
-              <span
-                key={step.id}
-                title={step.en}
-                className={`h-1.5 w-1.5 rounded-full border transition-all ${
-                  step.status === 'completed'
-                    ? 'border-[#E5C17B] bg-[#D5A34A]'
-                    : step.status === 'active'
-                    ? 'border-[#F1E5CC] bg-[#8F2028]'
-                    : 'border-[#D5A34A]/30 bg-transparent'
-                }`}
-              />
-            ))}
+      {/* TOP-LEFT: Clear, Compact Active Mission Guidance Card + 1-Tap Checklist Access */}
+      <div className="absolute left-2.5 top-2.5 z-20 flex max-w-[calc(100vw-9.5rem)] flex-col border border-[#D5A34A]/45 bg-[#0C1817]/88 shadow-[0_8px_22px_rgba(0,0,0,0.45)] sm:left-4 sm:top-3.5 sm:max-w-[295px]">
+        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 sm:px-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <ChineseText
+              zh={isStreet ? '华灯夜市' : '街角超市'}
+              pinyin={isStreet ? 'Huádēng yèshì' : 'Jiējiǎo chāoshì'}
+              size="xs"
+              tone="light"
+              align="left"
+              zhClassName="text-[11px] font-semibold leading-none text-[#E5C17B] whitespace-nowrap"
+              pinyinClassName="text-[8px] text-[#E5C17B]/72 mt-0.5 whitespace-nowrap"
+            />
+            <span className="border border-[#D5A34A]/35 bg-[#182D2B] px-1.5 py-0.5 text-[9px] font-bold text-[#E5C17B] tabular-nums whitespace-nowrap">
+              {completedSteps}/{questSteps.length}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                playGameSfx('ui', muted);
+                setShowBag(false);
+                setShowJournal(true);
+              }}
+              aria-label="Open Mission Checklist"
+              className="border border-[#D5A34A]/40 bg-[#182D2B]/90 px-1.5 py-0.5 text-[9.5px] font-semibold text-[#E5C17B] transition-colors hover:border-[#E5C17B] hover:bg-[#8F2028] hover:text-[#F1E5CC]"
+            >
+              Missions
+            </button>
+            <button
+              type="button"
+              onClick={() => setMissionExpanded((v) => !v)}
+              aria-label={missionExpanded ? 'Collapse mission details' : 'Expand mission details'}
+              className="flex h-5 w-5 items-center justify-center border border-[#D5A34A]/30 text-[#E5C17B]/85 hover:border-[#E5C17B] sm:hidden"
+            >
+              {missionExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+            </button>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 border-t border-[#D5A34A]/15 pt-1">
-          <Compass className="h-3 w-3 shrink-0 text-[#E5C17B]/85 transition-transform group-hover:rotate-12" />
-          <span className="truncate text-[10.5px] font-medium text-[#F1E5CC]/92">
-            {activeObj.en}
-          </span>
-        </div>
-      </button>
+        <button
+          type="button"
+          onClick={() => {
+            playGameSfx('ui', muted);
+            setShowBag(false);
+            setShowJournal(true);
+          }}
+          className="flex flex-col gap-1 border-t border-[#D5A34A]/20 px-2.5 py-1.5 text-left transition-colors hover:bg-[#132623] sm:px-3"
+          aria-label="Active mission details. Tap to open Mission Checklist."
+        >
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <Compass className="h-3 w-3 shrink-0 text-[#E5C17B]" />
+              <span className="truncate text-[11px] font-semibold text-[#F1E5CC]">
+                {activeObj.en}
+              </span>
+            </div>
+            {activeObj.progressLabel && (
+              <span className="shrink-0 bg-[#8F2028] px-1.5 py-0.5 text-[8.5px] font-bold text-[#F1E5CC] tabular-nums">
+                {activeObj.progressLabel}
+              </span>
+            )}
+          </div>
+
+          <div className={`space-y-0.5 text-[10px] leading-snug text-[#F1E5CC]/82 ${missionExpanded ? 'block' : 'hidden sm:block'}`}>
+            <p className="flex items-start gap-1">
+              <MapPin className="mt-0.5 h-2.5 w-2.5 shrink-0 text-[#E5C17B]" />
+              <span className="line-clamp-1">{activeObj.whereEn}</span>
+            </p>
+            <p className="line-clamp-2 text-[#E5C17B]/92">
+              {activeObj.whatEn}
+            </p>
+          </div>
+          {!missionExpanded && (
+            <p className="truncate text-[9.5px] text-[#E5C17B]/88 sm:hidden">
+              {activeObj.whereEn}
+            </p>
+          )}
+        </button>
+      </div>
 
       {/* TOP-RIGHT: Single Sleek Grouped Control Dock (primary crisp, secondary muted) */}
       <div className="absolute right-3 top-3 z-20 flex items-center divide-x divide-[#D5A34A]/20 border border-[#D5A34A]/32 bg-[#0C1817]/78 shadow-[0_6px_18px_rgba(0,0,0,0.34)] sm:right-4 sm:top-3.5">

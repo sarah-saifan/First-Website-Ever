@@ -110,21 +110,51 @@ export function loadL6StoryState(): L6StoryState {
         ? parsed.playerPos
         : defaultPos;
 
+    const rawFlags = {
+      ...INITIAL_L6_STORY_STATE.flags,
+      ...(parsed.flags || {}),
+    };
+    const rawLocations: L6SceneId[] = Array.isArray(parsed.discoveredLocations)
+      ? parsed.discoveredLocations
+      : ['street'];
+
+    // Heal any legacy saved session where groceries were already delivered or finished
+    // before the Auntie Chen out-of-order completion fix was shipped.
+    const healedTalkedToAuntie =
+      Boolean(rawFlags.talkedToAuntie) ||
+      Boolean(rawFlags.deliveredToLiMin) ||
+      Boolean(rawFlags.exchangedPhone) ||
+      Boolean(rawFlags.completedDinner);
+
+    const normalizedFlags: L6StoryFlags = {
+      ...rawFlags,
+      talkedToAuntie: healedTalkedToAuntie,
+    };
+
+    const locationsSet = new Set<L6SceneId>(rawLocations);
+    locationsSet.add('street');
+    if (
+      scene === 'supermarket' ||
+      normalizedFlags.talkedToAuntie ||
+      normalizedFlags.collectedMilk ||
+      normalizedFlags.collectedBaozi
+    ) {
+      locationsSet.add('supermarket');
+    }
+    if (normalizedFlags.completedDinner) {
+      locationsSet.add('food-stall');
+    }
+
     return {
       currentScene: scene,
       playerPos: pos,
       facing: parsed.facing === 'left' ? 'left' : 'right',
       inventory: Array.isArray(parsed.inventory) ? parsed.inventory : [],
-      discoveredLocations: Array.isArray(parsed.discoveredLocations)
-        ? parsed.discoveredLocations
-        : ['street'],
+      discoveredLocations: Array.from(locationsSet),
       discoveredVocab: Array.isArray(parsed.discoveredVocab)
         ? parsed.discoveredVocab
         : [],
-      flags: {
-        ...INITIAL_L6_STORY_STATE.flags,
-        ...(parsed.flags || {}),
-      },
+      flags: normalizedFlags,
       metCharacters: Array.isArray(parsed.metCharacters) ? parsed.metCharacters : [],
       storyLog: Array.isArray(parsed.storyLog) ? parsed.storyLog : [],
     };
@@ -164,27 +194,73 @@ export interface QuestStep {
   pinyin: string;
   en: string;
   detailEn: string;
+  whereEn: string;
+  whatEn: string;
+  successEn: string;
+  progressLabel?: string;
   status: 'completed' | 'active' | 'locked';
 }
 
-export function deriveL6QuestSteps(flags: L6StoryFlags): QuestStep[] {
+export interface OptionalMission {
+  id: string;
+  zh: string;
+  pinyin: string;
+  en: string;
+  whereEn: string;
+  rewardEn: string;
+  completed: boolean;
+}
+
+export function deriveL6QuestSteps(
+  flags: L6StoryFlags,
+  discoveredLocations: readonly L6SceneId[] = []
+): QuestStep[] {
   const hasBothItems = flags.collectedMilk && flags.collectedBaozi;
+  const enteredMarket =
+    discoveredLocations.includes('supermarket') ||
+    flags.talkedToAuntie ||
+    flags.collectedMilk ||
+    flags.collectedBaozi;
+  const marketAuntieDone =
+    flags.talkedToAuntie ||
+    flags.deliveredToLiMin ||
+    flags.exchangedPhone ||
+    flags.completedDinner;
+
+  const itemsCount = Number(flags.collectedMilk) + Number(flags.collectedBaozi);
+  const itemsStatus: QuestStep['status'] = hasBothItems
+    ? 'completed'
+    : flags.hasShoppingList && (enteredMarket || marketAuntieDone)
+    ? 'active'
+    : 'locked';
+
   return [
     {
       id: 'meet-limin',
       zh: '会见李敏',
       pinyin: 'Huìjiàn Lǐ Mǐn',
-      en: 'Walk East & Meet Li Min',
-      detailEn: 'Explore the evening street, approach Li Min, and take her shopping list.',
+      en: 'Take Li Min’s Shopping List',
+      detailEn: 'Talk with Li Min on the lantern street and accept her shopping list.',
+      whereEn: 'Lantern Street · Center-east near the archway',
+      whatEn: 'Walk up to Li Min (李敏) and take the Shopping List.',
+      successEn: 'Shopping List (购物单) appears in your Bag.',
+      progressLabel: flags.hasShoppingList ? '1/1 Done' : '0/1',
       status: flags.hasShoppingList ? 'completed' : 'active',
     },
     {
       id: 'enter-market',
-      zh: '进入超市',
-      pinyin: 'Jìnrù chāoshì',
-      en: 'Enter the Corner Supermarket',
-      detailEn: 'Walk to the glowing shop doorway and speak with Auntie Chen behind the counter.',
-      status: flags.talkedToAuntie
+      zh: '逛街角超市',
+      pinyin: 'Guàng jiējiǎo chāoshì',
+      en: 'Check In at Corner Supermarket',
+      detailEn:
+        'Step inside the Corner Supermarket and ask Auntie Chen where the milk and buns are.',
+      whereEn: 'West along the street · Corner Supermarket doorway',
+      whatEn: enteredMarket
+        ? 'Speak with Auntie Chen (陈阿姨) at the checkout counter.'
+        : 'Enter the Corner Supermarket and greet Auntie Chen.',
+      successEn: 'Shelves glow gold to guide you to Milk & Buns.',
+      progressLabel: marketAuntieDone ? 'Done' : enteredMarket ? 'Inside' : 'Street',
+      status: marketAuntieDone
         ? 'completed'
         : flags.hasShoppingList
         ? 'active'
@@ -194,20 +270,30 @@ export function deriveL6QuestSteps(flags: L6StoryFlags): QuestStep[] {
       id: 'collect-items',
       zh: '买牛奶和包子',
       pinyin: 'Mǎi niúnǎi hé bāozi',
-      en: 'Explore Aisles for Milk & Buns',
-      detailEn: 'Navigate around the shelves to discover and collect both requested items.',
-      status: hasBothItems
-        ? 'completed'
-        : flags.hasShoppingList
-        ? 'active'
-        : 'locked',
+      en: 'Collect Milk & Steamed Buns',
+      detailEn: 'Pick up chilled Milk (牛奶) on the left and warm Steamed Buns (包子) on the right.',
+      whereEn: 'Inside Corner Supermarket · Left fridge & right steamer',
+      whatEn: !flags.collectedMilk && !flags.collectedBaozi
+        ? 'Grab Milk (left wall) and Steamed Buns (right counter).'
+        : !flags.collectedMilk
+        ? 'Pick up chilled Milk (牛奶) from the left fridge.'
+        : !flags.collectedBaozi
+        ? 'Pick up Steamed Buns (包子) from the right steamer.'
+        : 'Both items collected!',
+      successEn: 'Both items show 2/2 checked in your Bag.',
+      progressLabel: `${itemsCount}/2 items`,
+      status: itemsStatus,
     },
     {
       id: 'return-limin',
       zh: '回到街上找李敏',
       pinyin: 'Huídào jiēshàng zhǎo Lǐ Mǐn',
-      en: 'Return to Li Min & Exchange Number',
-      detailEn: 'Exit to the street, deliver the groceries, and save her mobile number (yāo = 1).',
+      en: 'Deliver Groceries & Share Number',
+      detailEn: 'Exit to the street, hand both items to Li Min, and share your number (1 = yāo).',
+      whereEn: 'Back outside on the Lantern Street · Li Min',
+      whatEn: 'Give groceries to Li Min and choose the yāo phone number line.',
+      successEn: 'Phone Card saved and the Food Stall lights up.',
+      progressLabel: flags.exchangedPhone ? 'Done' : hasBothItems ? 'Ready' : 'Waiting',
       status: flags.exchangedPhone
         ? 'completed'
         : hasBothItems
@@ -218,8 +304,12 @@ export function deriveL6QuestSteps(flags: L6StoryFlags): QuestStep[] {
       id: 'evening-dinner',
       zh: '吃晚饭',
       pinyin: 'Chī wǎnfàn',
-      en: 'Walk to the Food Stall for Dinner',
-      detailEn: 'Visit the newly lit evening stall to conclude the chapter.',
+      en: 'Share Dinner at Food Stall',
+      detailEn: 'Walk east to the glowing Lantern Food Stall and order warm steamed buns.',
+      whereEn: 'East end of Lantern Street · Warm Food Stall',
+      whatEn: 'Speak with Auntie Chen at the stall and order dinner.',
+      successEn: 'Chapter Seal unlocked & Lesson 6 3D marked complete.',
+      progressLabel: flags.completedDinner ? 'Done' : flags.exchangedPhone ? 'Open' : 'Locked',
       status: flags.completedDinner
         ? 'completed'
         : flags.exchangedPhone
@@ -229,7 +319,117 @@ export function deriveL6QuestSteps(flags: L6StoryFlags): QuestStep[] {
   ];
 }
 
-export function getActiveObjective(flags: L6StoryFlags): QuestStep {
-  const steps = deriveL6QuestSteps(flags);
-  return steps.find((s) => s.status === 'active') || steps[steps.length - 1];
+export function deriveL6OptionalMissions(flags: L6StoryFlags): OptionalMission[] {
+  return [
+    {
+      id: 'opt-sign',
+      zh: '整理招牌',
+      pinyin: 'Zhěnglǐ zhāopai',
+      en: 'Repair Supermarket Signboard',
+      whereEn: 'Inside Supermarket · Beside entry door',
+      rewardEn: 'Unlocks “去 (go)” word puzzle',
+      completed: flags.arrangedSign,
+    },
+    {
+      id: 'opt-snacks',
+      zh: '货架日常用品',
+      pinyin: 'Huòjià rìcháng yòngpǐn',
+      en: 'Browse Market Snack Aisle',
+      whereEn: 'Inside Supermarket · Center aisle',
+      rewardEn: 'Records “东西 (things/goods)”',
+      completed: flags.inspectedSnacks,
+    },
+    {
+      id: 'opt-notice',
+      zh: '街头告示牌',
+      pinyin: 'Jiētóu gàoshìpái',
+      en: 'Read Evening Notice Board',
+      whereEn: 'Lantern Street · East of Li Min',
+      rewardEn: 'Records 4 street sign words',
+      completed: flags.inspectedNoticeBoard,
+    },
+    {
+      id: 'opt-mr-lin',
+      zh: '拜访林先生',
+      pinyin: 'Bàifǎng Lín xiānsheng',
+      en: 'Greet Neighbor Mr. Lin',
+      whereEn: 'Lantern Street · West by the pine planter',
+      rewardEn: 'Records “休息 (rest / day off)”',
+      completed: flags.talkedToMrLin,
+    },
+  ];
+}
+
+export function getActiveObjective(
+  flags: L6StoryFlags,
+  currentScene: L6SceneId = 'street',
+  discoveredLocations: readonly L6SceneId[] = []
+): QuestStep {
+  const steps = deriveL6QuestSteps(flags, discoveredLocations);
+  const hasBothItems = flags.collectedMilk && flags.collectedBaozi;
+  const marketAuntieDone =
+    flags.talkedToAuntie ||
+    flags.deliveredToLiMin ||
+    flags.exchangedPhone ||
+    flags.completedDinner;
+
+  if (!flags.hasShoppingList) {
+    return steps[0];
+  }
+
+  if (!hasBothItems) {
+    if (currentScene !== 'supermarket') {
+      return {
+        ...steps[1],
+        whereEn: 'West on Lantern Street · Corner Supermarket doorway',
+        whatEn: 'Walk into the glowing supermarket doorway (Press E / Tap Enter).',
+        successEn: 'You enter the Corner Supermarket to begin shopping.',
+      };
+    }
+    if (!marketAuntieDone) {
+      return {
+        ...steps[1],
+        whereEn: 'Straight ahead · Auntie Chen’s checkout counter',
+        whatEn: 'Ask Auntie Chen for steamed buns & milk (or grab items directly).',
+        successEn: 'Floor beacons guide you straight to Milk & Buns.',
+      };
+    }
+    return steps[2];
+  }
+
+  if (!flags.exchangedPhone) {
+    if (currentScene === 'supermarket') {
+      if (!marketAuntieDone) {
+        return {
+          ...steps[1],
+          en: 'Say Goodbye to Auntie Chen or Exit',
+          whereEn: 'Checkout counter ahead (or front door behind you)',
+          whatEn: 'Check in with Auntie Chen to complete your supermarket errand.',
+          successEn: 'Auntie Chen confirms both items & sends you to Li Min.',
+        };
+      }
+      return {
+        ...steps[3],
+        en: 'Exit Supermarket to Meet Li Min',
+        whereEn: 'Front doorway behind you (Press E / Tap Exit)',
+        whatEn: 'Return to the Lantern Street with your Milk & Buns.',
+        successEn: 'Step back outside where Li Min is waiting.',
+      };
+    }
+    return steps[3];
+  }
+
+  if (!flags.completedDinner) {
+    return steps[4];
+  }
+
+  return {
+    ...steps[4],
+    en: 'Evening Chapter Complete',
+    whereEn: 'Explore freely anywhere on the street or inside',
+    whatEn: 'Review words in your Journal or try optional explorations.',
+    successEn: 'All 5 story missions finished!',
+    progressLabel: '5/5 Done',
+    status: 'completed',
+  };
 }

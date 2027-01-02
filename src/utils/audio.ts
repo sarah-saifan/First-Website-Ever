@@ -66,8 +66,11 @@ export function startAmbientChimes() {
       stopAmbientChimes();
       return;
     }
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      return;
+    }
     const c = getAudioContext();
-    if (!c || !bgmMasterGain) return;
+    if (!c || !bgmMasterGain || c.state !== 'running') return;
     const now = c.currentTime;
     const freq = PENTATONIC_HZ[(step * 2 + (step % 3)) % PENTATONIC_HZ.length];
     step += 1;

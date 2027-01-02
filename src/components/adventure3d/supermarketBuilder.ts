@@ -96,14 +96,16 @@ function buildAisleShelf(
   divider.receiveShadow = true;
   g.add(divider);
 
-  // Framed wooden end panels with top molding & brass corner caps
+  // Framed wooden end panels with top molding
+  const endGeo = new THREE.BoxGeometry(0.12, 1.68, 1.12);
+  const trimGeo = new THREE.BoxGeometry(0.13, 1.68, 0.04);
   for (const sx of [-width * 0.5 + 0.06, width * 0.5 - 0.06]) {
-    const end = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.68, 1.12), woodMat);
+    const end = new THREE.Mesh(endGeo, woodMat);
     end.position.set(sx, 0.92, 0);
     end.castShadow = true;
     g.add(end);
     for (const sz of [-0.55, 0.55]) {
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.13, 1.68, 0.04), darkWoodMat);
+      const trim = new THREE.Mesh(trimGeo, darkWoodMat);
       trim.position.set(sx, 0.92, sz);
       g.add(trim);
     }
@@ -114,28 +116,37 @@ function buildAisleShelf(
 
   const jarMat = new THREE.MeshStandardMaterial({ color: 0x3b2419, roughness: 0.24, metalness: 0.12 });
   const jarCapMat = new THREE.MeshStandardMaterial({ color: 0x9c2824, roughness: 0.44 });
-  const tinMats = [
-    new THREE.MeshStandardMaterial({ color: 0x204742, roughness: 0.34, metalness: 0.38 }),
-    new THREE.MeshStandardMaterial({ color: 0x872328, roughness: 0.34, metalness: 0.34 }),
-    new THREE.MeshStandardMaterial({ color: 0xc49a4c, roughness: 0.30, metalness: 0.52 }),
-  ];
-  const noodleMat = new THREE.MeshStandardMaterial({ color: 0xdccaa2, roughness: 0.72 });
+  const tinMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.34, metalness: 0.38 });
+  const packetMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0.04 });
+  const primaryCartonMat = boxMats[0] ?? new THREE.MeshStandardMaterial({ color: 0xb74b34, roughness: 0.55 });
+  const secondaryCartonMat = boxMats[1] ?? primaryCartonMat;
 
+  // Shared shelf planks & price-tag strips
+  const plankGeo = new THREE.BoxGeometry(width - 0.08, 0.06, 1.06);
+  const stripGeo = new THREE.BoxGeometry(width - 0.12, 0.028, 0.015);
   for (const ty of [0.46, 0.92, 1.38]) {
-    const plank = new THREE.Mesh(new THREE.BoxGeometry(width - 0.08, 0.06, 1.06), woodMat);
+    const plank = new THREE.Mesh(plankGeo, woodMat);
     plank.position.y = ty;
-    plank.castShadow = true;
     plank.receiveShadow = true;
     g.add(plank);
 
-    // Subtle brass price-tag lip trim
     for (const side of [-1, 1]) {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(width - 0.12, 0.028, 0.015), brassMat);
+      const strip = new THREE.Mesh(stripGeo, brassMat);
       strip.position.set(0, ty - 0.008, side * 0.535);
       g.add(strip);
     }
+  }
 
-    // Densely & naturally varied items (9 slots across shelf — eliminates empty holes!)
+  // Collect per-type transforms and bake static shelf products into InstancedMesh batches
+  const bottleTransforms: Array<{ x: number; y: number; z: number; sy: number }> = [];
+  const tinTransforms: Array<{ x: number; y: number; z: number; colorHex: number }> = [];
+  const cartonTransforms: Array<{ x: number; y: number; z: number; sx: number; sy: number; ry: number; alt: boolean }> = [];
+  const packTransforms: Array<{ x: number; y: number; z: number; ry: number; colorHex: number }> = [];
+
+  const tinColors = [0x204742, 0x872328, 0xc49a4c];
+  const packColors = [0xdccaa2, 0xb8382c, 0x26544c, 0xd4a448];
+
+  for (const ty of [0.46, 0.92, 1.38]) {
     const slots = 9;
     for (let i = 0; i < slots; i++) {
       const jitter = Math.sin(i * 4.7 + seedOffset + ty * 3.1) * 0.022;
@@ -145,62 +156,134 @@ function buildAisleShelf(
         const type = key % 4;
 
         if (type === 0) {
-          // Glazed soy-sauce / sesame-oil bottle
-          const bottle = new THREE.Group();
-          bottle.position.set(px, ty + 0.03, side * 0.30);
-          const bH = 0.20 + (key % 2) * 0.05;
-          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.068, bH, 10), jarMat);
-          body.position.y = bH * 0.5;
-          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.046, 0.08, 8), jarMat);
-          neck.position.y = bH + 0.03;
-          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.028, 8), jarCapMat);
-          cap.position.y = bH + 0.08;
-          bottle.add(body, neck, cap);
-          g.add(bottle);
+          bottleTransforms.push({
+            x: px,
+            y: ty + 0.03,
+            z: side * 0.30,
+            sy: 0.9 + (key % 2) * 0.22,
+          });
         } else if (type === 1) {
-          // Cylindrical painted tea canister with brass lid
-          const tin = new THREE.Group();
-          tin.position.set(px, ty + 0.03, side * 0.29);
-          const tBody = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.072, 0.072, 0.21, 12),
-            tinMats[key % tinMats.length]
-          );
-          tBody.position.y = 0.105;
-          const lid = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.076, 0.076, 0.032, 12),
-            brassMat
-          );
-          lid.position.y = 0.22;
-          tin.add(tBody, lid);
-          g.add(tin);
+          tinTransforms.push({
+            x: px,
+            y: ty + 0.03,
+            z: side * 0.29,
+            colorHex: tinColors[key % tinColors.length],
+          });
         } else if (type === 2) {
-          // Crisp labeled grocery carton
-          const bMat = boxMats[key % boxMats.length];
           const isTall = key % 3 === 0;
-          const h = isTall ? 0.29 : 0.23;
-          const w = isTall ? 0.19 : 0.22;
-          const box = new THREE.Mesh(
-            new THREE.BoxGeometry(w, h, 0.16),
-            [darkWoodMat, darkWoodMat, darkWoodMat, darkWoodMat, bMat, bMat]
-          );
-          box.position.set(px, ty + 0.03 + h * 0.5, side * 0.29);
-          box.rotation.y = Math.sin(key * 2.1) * 0.08;
-          box.castShadow = true;
-          g.add(box);
+          cartonTransforms.push({
+            x: px,
+            y: ty + 0.03,
+            z: side * 0.29,
+            sx: isTall ? 0.19 : 0.22,
+            sy: isTall ? 0.29 : 0.23,
+            ry: Math.sin(key * 2.1) * 0.08,
+            alt: key % 2 === 1,
+          });
         } else {
-          // Stacked dried noodle / paper pouch packs
           for (let s = 0; s < 2; s++) {
-            const pack = new THREE.Mesh(
-              new THREE.BoxGeometry(0.22, 0.095, 0.17),
-              s === 0 ? noodleMat : boxMats[(key + 1) % boxMats.length]
-            );
-            pack.position.set(px, ty + 0.078 + s * 0.098, side * 0.30);
-            pack.rotation.y = (s === 1 ? 0.09 : -0.04);
-            g.add(pack);
+            packTransforms.push({
+              x: px,
+              y: ty + 0.078 + s * 0.098,
+              z: side * 0.30,
+              ry: s === 1 ? 0.09 : -0.04,
+              colorHex: s === 0 ? 0xdccaa2 : packColors[(key + 1) % packColors.length],
+            });
           }
         }
       }
     }
+  }
+
+  const dummy = new THREE.Object3D();
+  const colorTmp = new THREE.Color();
+
+  if (bottleTransforms.length > 0) {
+    const bBodyGeo = new THREE.CylinderGeometry(0.058, 0.068, 0.22, 10);
+    const bNeckGeo = new THREE.CylinderGeometry(0.028, 0.046, 0.08, 8);
+    const bCapGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.028, 8);
+    const bodyIM = new THREE.InstancedMesh(bBodyGeo, jarMat, bottleTransforms.length);
+    const neckIM = new THREE.InstancedMesh(bNeckGeo, jarMat, bottleTransforms.length);
+    const capIM = new THREE.InstancedMesh(bCapGeo, jarCapMat, bottleTransforms.length);
+    bottleTransforms.forEach((b, idx) => {
+      const h = 0.22 * b.sy;
+      dummy.position.set(b.x, b.y + h * 0.5, b.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, b.sy, 1);
+      dummy.updateMatrix();
+      bodyIM.setMatrixAt(idx, dummy.matrix);
+
+      dummy.position.set(b.x, b.y + h + 0.03, b.z);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      neckIM.setMatrixAt(idx, dummy.matrix);
+
+      dummy.position.set(b.x, b.y + h + 0.08, b.z);
+      dummy.updateMatrix();
+      capIM.setMatrixAt(idx, dummy.matrix);
+    });
+    bodyIM.instanceMatrix.needsUpdate = true;
+    neckIM.instanceMatrix.needsUpdate = true;
+    capIM.instanceMatrix.needsUpdate = true;
+    g.add(bodyIM, neckIM, capIM);
+  }
+
+  if (tinTransforms.length > 0) {
+    const tinBodyGeo = new THREE.CylinderGeometry(0.072, 0.072, 0.21, 12);
+    const tinLidGeo = new THREE.CylinderGeometry(0.076, 0.076, 0.032, 12);
+    const tinBodyIM = new THREE.InstancedMesh(tinBodyGeo, tinMat, tinTransforms.length);
+    const tinLidIM = new THREE.InstancedMesh(tinLidGeo, brassMat, tinTransforms.length);
+    tinTransforms.forEach((t, idx) => {
+      dummy.position.set(t.x, t.y + 0.105, t.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      tinBodyIM.setMatrixAt(idx, dummy.matrix);
+      tinBodyIM.setColorAt(idx, colorTmp.setHex(t.colorHex));
+
+      dummy.position.set(t.x, t.y + 0.22, t.z);
+      dummy.updateMatrix();
+      tinLidIM.setMatrixAt(idx, dummy.matrix);
+    });
+    tinBodyIM.instanceMatrix.needsUpdate = true;
+    if (tinBodyIM.instanceColor) tinBodyIM.instanceColor.needsUpdate = true;
+    tinLidIM.instanceMatrix.needsUpdate = true;
+    g.add(tinBodyIM, tinLidIM);
+  }
+
+  const primaryCartons = cartonTransforms.filter((c) => !c.alt);
+  const altCartons = cartonTransforms.filter((c) => c.alt);
+  const unitCartonGeo = new THREE.BoxGeometry(1, 1, 0.16);
+  const makeCartonBatch = (list: typeof cartonTransforms, mat: THREE.Material) => {
+    if (list.length === 0) return;
+    const im = new THREE.InstancedMesh(unitCartonGeo, mat, list.length);
+    list.forEach((c, idx) => {
+      dummy.position.set(c.x, c.y + c.sy * 0.5, c.z);
+      dummy.rotation.set(0, c.ry, 0);
+      dummy.scale.set(c.sx, c.sy, 1);
+      dummy.updateMatrix();
+      im.setMatrixAt(idx, dummy.matrix);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    g.add(im);
+  };
+  makeCartonBatch(primaryCartons, primaryCartonMat);
+  makeCartonBatch(altCartons, secondaryCartonMat);
+
+  if (packTransforms.length > 0) {
+    const packGeo = new THREE.BoxGeometry(0.22, 0.095, 0.17);
+    const packIM = new THREE.InstancedMesh(packGeo, packetMat, packTransforms.length);
+    packTransforms.forEach((p, idx) => {
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.rotation.set(0, p.ry, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      packIM.setMatrixAt(idx, dummy.matrix);
+      packIM.setColorAt(idx, colorTmp.setHex(p.colorHex));
+    });
+    packIM.instanceMatrix.needsUpdate = true;
+    if (packIM.instanceColor) packIM.instanceColor.needsUpdate = true;
+    g.add(packIM);
   }
 
   return g;
@@ -379,42 +462,43 @@ export function buildSupermarket3D(
     group.add(crossBeam);
   }
 
-  // ---- ELEGANT, PROPORTIONAL PENDANT LAMPS (compact, raised cleanly above sightline) ----
+  // ---- ELEGANT, PROPORTIONAL PENDANT LAMPS (shared geometries/materials for low draw cost) ----
+  const lampBeamGeo = new THREE.BoxGeometry(0.24, 0.26, 10.6);
+  const lampCordGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.66, 6);
+  const brassCapGeo = new THREE.CylinderGeometry(0.055, 0.145, 0.075, 16);
+  const globePts = [
+    new THREE.Vector2(0.0, -0.10),
+    new THREE.Vector2(0.11, -0.075),
+    new THREE.Vector2(0.16, 0.0),
+    new THREE.Vector2(0.105, 0.068),
+  ];
+  const shadeGeo = new THREE.LatheGeometry(globePts, 16);
+  const shadeMat = new THREE.MeshStandardMaterial({
+    color: 0xfff0cc,
+    emissive: new THREE.Color(0xf0b256),
+    emissiveIntensity: 0.72,
+    roughness: 0.36,
+  });
+  const finialGeo = new THREE.SphereGeometry(0.022, 8, 8);
+
   for (const rx of [-5.2, 0, 5.2]) {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.26, 10.6), darkWoodMat);
+    const beam = new THREE.Mesh(lampBeamGeo, darkWoodMat);
     beam.position.set(rx, 4.96, 0.2);
     group.add(beam);
 
-    // Slim braided dark cord
-    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.66, 6), darkWoodMat);
+    const cord = new THREE.Mesh(lampCordGeo, darkWoodMat);
     cord.position.set(rx, 4.62, -0.4);
     group.add(cord);
 
-    // Compact brushed-brass flared canopy
-    const brassCap = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.145, 0.075, 16), goldMat);
+    const brassCap = new THREE.Mesh(brassCapGeo, goldMat);
     brassCap.position.set(rx, 4.30, -0.4);
     group.add(brassCap);
 
-    // Refined small opal-glass shade (~32cm wide instead of oversized 64cm UFO!)
-    const globePts = [
-      new THREE.Vector2(0.0, -0.10),
-      new THREE.Vector2(0.11, -0.075),
-      new THREE.Vector2(0.16, 0.0),
-      new THREE.Vector2(0.105, 0.068),
-    ];
-    const shade = new THREE.Mesh(
-      new THREE.LatheGeometry(globePts, 18),
-      new THREE.MeshStandardMaterial({
-        color: 0xfff0cc,
-        emissive: new THREE.Color(0xf0b256),
-        emissiveIntensity: 0.72,
-        roughness: 0.36,
-      })
-    );
+    const shade = new THREE.Mesh(shadeGeo, shadeMat);
     shade.position.set(rx, 4.21, -0.4);
     group.add(shade);
 
-    const brassFinial = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), goldMat);
+    const brassFinial = new THREE.Mesh(finialGeo, goldMat);
     brassFinial.position.set(rx, 4.10, -0.4);
     group.add(brassFinial);
 
@@ -425,7 +509,12 @@ export function buildSupermarket3D(
     group.add(halo);
 
     if (!isSoftwareGl || rx === 0) {
-      const lamp = new THREE.PointLight(0xffcf92, 15, 16, 1.45);
+      const lamp = new THREE.PointLight(
+        0xffcf92,
+        isSoftwareGl ? 22 : 15,
+        isSoftwareGl ? 22 : 16,
+        1.45
+      );
       lamp.position.set(rx, 3.85, -0.4);
       group.add(lamp);
     }
@@ -491,14 +580,19 @@ export function buildSupermarket3D(
   const rFrame = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.42, 0.30), darkWoodMat);
   backRack.add(rFrame);
   const jarColors = [0x872328, 0x204742, 0xc99c4e, 0x4b3326];
+  const backJarGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.24, 10);
+  const backJarMats = jarColors.map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.32, metalness: 0.26 })
+  );
+  const backShelfGeo = new THREE.BoxGeometry(1.42, 0.05, 0.28);
   for (const ry of [-0.36, 0.14]) {
-    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.05, 0.28), midWoodMat);
+    const shelf = new THREE.Mesh(backShelfGeo, midWoodMat);
     shelf.position.set(0, ry - 0.12, 0.04);
     backRack.add(shelf);
     for (let i = 0; i < 4; i++) {
       const tin = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.085, 0.085, 0.24, 10),
-        new THREE.MeshStandardMaterial({ color: jarColors[(i + Math.round(ry * 5)) & 3], roughness: 0.32, metalness: 0.26 })
+        backJarGeo,
+        backJarMats[(i + Math.round(ry * 5)) & 3]
       );
       tin.position.set(-0.48 + i * 0.32, ry + 0.02, 0.08);
       backRack.add(tin);
@@ -1130,6 +1224,10 @@ export function buildSupermarket3D(
   tagInteractive(auntieRig.root, 'npc-auntie');
   group.add(auntieRig.root);
 
+  let lastCollectedMilk: boolean | null = null;
+  let lastCollectedBaozi: boolean | null = null;
+  let signSettled = false;
+
   return {
     group,
     auntieRig,
@@ -1173,17 +1271,38 @@ export function buildSupermarket3D(
           ? 7.6 + Math.sin(elapsed * 2.8) * 0.8
           : 6.4;
 
-      collectibleMilkMeshes.forEach((m) => {
-        m.visible = !state.collectedMilk;
-      });
-      collectibleBaoziMeshes.forEach((m) => {
-        m.visible = !state.collectedBaozi;
-      });
+      if (lastCollectedMilk !== state.collectedMilk) {
+        lastCollectedMilk = state.collectedMilk;
+        for (let i = 0; i < collectibleMilkMeshes.length; i++) {
+          collectibleMilkMeshes[i].visible = !state.collectedMilk;
+        }
+      }
+      if (lastCollectedBaozi !== state.collectedBaozi) {
+        lastCollectedBaozi = state.collectedBaozi;
+        for (let i = 0; i < collectibleBaoziMeshes.length; i++) {
+          collectibleBaoziMeshes[i].visible = !state.collectedBaozi;
+        }
+      }
 
-      if (state.arrangedSign) {
+      if (state.arrangedSign && !signSettled) {
         fallenSign.rotation.x = THREE.MathUtils.damp(fallenSign.rotation.x, 0, 5, dt);
         fallenSign.rotation.z = THREE.MathUtils.damp(fallenSign.rotation.z, 0, 5, dt);
         fallenSign.position.y = THREE.MathUtils.damp(fallenSign.position.y, 0.34, 5, dt);
+        if (
+          Math.abs(fallenSign.rotation.x) < 0.002 &&
+          Math.abs(fallenSign.rotation.z) < 0.002 &&
+          Math.abs(fallenSign.position.y - 0.34) < 0.002
+        ) {
+          fallenSign.rotation.x = 0;
+          fallenSign.rotation.z = 0;
+          fallenSign.position.y = 0.34;
+          signSettled = true;
+        }
+      } else if (!state.arrangedSign && signSettled) {
+        signSettled = false;
+        fallenSign.rotation.x = -0.58;
+        fallenSign.rotation.z = 0.18;
+        fallenSign.position.y = 0.24;
       }
 
       const nearId = state.nearEntityId ?? null;
