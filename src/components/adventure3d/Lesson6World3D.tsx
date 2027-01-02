@@ -126,6 +126,11 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
   const [signFeedback, setSignFeedback] = useState<string | null>(null);
   const [pickupBanner, setPickupBanner] = useState<PickupBannerState | null>(null);
   const [showCompletionModal, setShowCompletionModal] = useState(false);
+  const [showTouchControls, setShowTouchControls] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.innerWidth < 1024 || window.matchMedia?.('(pointer: coarse)').matches;
+  });
+  const [joystickActive, setJoystickActive] = useState(false);
 
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const storyRef = useRef(story);
@@ -148,6 +153,7 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     snapCamera: true,
     lastStepMs: 0,
     dragging: false,
+    orbitPointerId: null as number | null,
     downPtrX: 0,
     downPtrY: 0,
     lastPtrX: 0,
@@ -156,6 +162,10 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
   });
   const keysRef = useRef<Set<string>>(new Set());
   const dpadRef = useRef({ up: false, down: false, left: false, right: false });
+  const analogMoveRef = useRef({ x: 0, z: 0, active: false });
+  const joystickPadRef = useRef<HTMLDivElement | null>(null);
+  const joystickKnobRef = useRef<HTMLDivElement | null>(null);
+  const joystickPointerIdRef = useRef<number | null>(null);
   const interactRef = useRef<(entityId: string) => void>(() => {});
   const nearIdRef = useRef<string | null>(null);
   const sceneSwitchRef = useRef<(next: 'street' | 'supermarket') => void>(() => {});
@@ -207,13 +217,40 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     activeSceneRef.current = activeScene;
   }, [activeScene]);
 
+  const resetTouchMovement = useCallback(() => {
+    dpadRef.current = { up: false, down: false, left: false, right: false };
+    analogMoveRef.current = { x: 0, z: 0, active: false };
+    joystickPointerIdRef.current = null;
+    if (joystickKnobRef.current) {
+      joystickKnobRef.current.style.transform = 'translate3d(0px, 0px, 0)';
+    }
+    setJoystickActive(false);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const coarseMql = window.matchMedia?.('(pointer: coarse)');
+    const syncTouchMode = () => {
+      setShowTouchControls(window.innerWidth < 1024 || Boolean(coarseMql?.matches));
+    };
+    syncTouchMode();
+    window.addEventListener('resize', syncTouchMode);
+    window.addEventListener('orientationchange', syncTouchMode);
+    coarseMql?.addEventListener?.('change', syncTouchMode);
+    return () => {
+      window.removeEventListener('resize', syncTouchMode);
+      window.removeEventListener('orientationchange', syncTouchMode);
+      coarseMql?.removeEventListener?.('change', syncTouchMode);
+    };
+  }, []);
+
   useEffect(() => {
     uiBlockedRef.current = uiBlocked;
     if (uiBlocked) {
       keysRef.current.clear();
-      dpadRef.current = { up: false, down: false, left: false, right: false };
+      resetTouchMovement();
     }
-  }, [uiBlocked]);
+  }, [resetTouchMovement, uiBlocked]);
 
   useEffect(() => {
     return () => {
@@ -307,7 +344,7 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
 
   const transitionScene = useCallback((nextScene: 'street' | 'supermarket') => {
     keysRef.current.clear();
-    dpadRef.current = { up: false, down: false, left: false, right: false };
+    resetTouchMovement();
     setDialogue(null);
     setSceneFade(true);
     playGameSfx('door', mutedRef.current);
@@ -1243,7 +1280,8 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
 
     // ---- Camera Drag Orbit, Wheel Zoom & 3D Click/Tap Raycasting ----
     const onPointerDown = (e: PointerEvent) => {
-      if (uiBlockedRef.current) return;
+      if (uiBlockedRef.current || simRef.current.orbitPointerId !== null) return;
+      simRef.current.orbitPointerId = e.pointerId;
       simRef.current.dragging = true;
       simRef.current.downPtrX = e.clientX;
       simRef.current.downPtrY = e.clientY;
@@ -1253,7 +1291,7 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      if (!simRef.current.dragging) return;
+      if (!simRef.current.dragging || simRef.current.orbitPointerId !== e.pointerId) return;
       const dx = e.clientX - simRef.current.lastPtrX;
       const dy = e.clientY - simRef.current.lastPtrY;
       simRef.current.lastPtrX = e.clientX;
@@ -1267,8 +1305,16 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
       );
     };
 
+    const onPointerCancel = (e: PointerEvent) => {
+      if (simRef.current.orbitPointerId !== e.pointerId) return;
+      simRef.current.orbitPointerId = null;
+      simRef.current.dragging = false;
+    };
+
     const onPointerUp = (e: PointerEvent) => {
+      if (simRef.current.orbitPointerId !== e.pointerId) return;
       const wasClick = simRef.current.dragging && simRef.current.dragMoved < 6;
+      simRef.current.orbitPointerId = null;
       simRef.current.dragging = false;
       if (!wasClick || uiBlockedRef.current) return;
 
@@ -1340,6 +1386,7 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
     renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
 
     const onResize = () => {
@@ -1373,7 +1420,9 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     const onKeyUp = (e: KeyboardEvent) => keysRef.current.delete(e.key.toLowerCase());
     const onBlur = () => {
       keysRef.current.clear();
-      dpadRef.current = { up: false, down: false, left: false, right: false };
+      simRef.current.orbitPointerId = null;
+      simRef.current.dragging = false;
+      resetTouchMovement();
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -1411,16 +1460,21 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
       const sc = activeSceneRef.current;
       const layout = sc === 'street' ? STREET_3D_LAYOUT : SUPERMARKET_3D_LAYOUT;
 
-      // Read camera-relative movement input
+      // Read camera-relative movement input (keyboard, D-pad, or touch thumbstick)
       let inX = 0;
       let inZ = 0;
       if (!uiBlockedRef.current) {
         const k = keysRef.current;
         const d = dpadRef.current;
+        const a = analogMoveRef.current;
         if (k.has('a') || k.has('arrowleft') || d.left) inX -= 1;
         if (k.has('d') || k.has('arrowright') || d.right) inX += 1;
         if (k.has('w') || k.has('arrowup') || d.up) inZ -= 1;
         if (k.has('s') || k.has('arrowdown') || d.down) inZ += 1;
+        if (a.active) {
+          inX += a.x;
+          inZ += a.z;
+        }
       }
 
       const maxSpeed = 4.6;
@@ -1430,10 +1484,11 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
         const len = Math.hypot(inX, inZ);
         const nx = inX / len;
         const nz = inZ / len;
+        const throttle = Math.min(1, len);
         const sinY = Math.sin(sim.camYaw);
         const cosY = Math.cos(sim.camYaw);
-        targetVx = (nx * cosY + nz * sinY) * maxSpeed;
-        targetVz = (-nx * sinY + nz * cosY) * maxSpeed;
+        targetVx = (nx * cosY + nz * sinY) * maxSpeed * throttle;
+        targetVz = (-nx * sinY + nz * cosY) * maxSpeed * throttle;
       }
 
       // Smooth acceleration & deceleration
@@ -1552,6 +1607,7 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
       window.removeEventListener('resize', onResize);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
@@ -1573,7 +1629,7 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
       });
       renderer.dispose();
     };
-  }, [fallback2D, showFloatingBanner]);
+  }, [fallback2D, resetTouchMovement, showFloatingBanner]);
 
   /* ----------------------- Signboard Puzzle Handlers ----------------------- */
 
@@ -1624,7 +1680,7 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     sceneSwitchRef.current('street');
 
     keysRef.current.clear();
-    dpadRef.current = { up: false, down: false, left: false, right: false };
+    resetTouchMovement();
     nearIdRef.current = null;
     setNearEntity(null);
 
@@ -1639,6 +1695,7 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     simRef.current.snapCamera = true;
     simRef.current.lastStepMs = 0;
     simRef.current.dragging = false;
+    simRef.current.orbitPointerId = null;
     simRef.current.dragMoved = 0;
 
     setDialogue(null);
@@ -1654,10 +1711,73 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
     setSceneFade(false);
 
     playGameSfx('ui', mutedRef.current);
-  }, [clearAllTransientTimers]);
+  }, [clearAllTransientTimers, resetTouchMovement]);
 
-  const setDpad = (dir: 'up' | 'down' | 'left' | 'right', active: boolean) => {
-    dpadRef.current[dir] = active;
+  const updateJoystickFromClient = useCallback((clientX: number, clientY: number) => {
+    const pad = joystickPadRef.current;
+    if (!pad) return;
+    const rect = pad.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxRadius = Math.max(28, rect.width * 0.34);
+
+    const dx = clientX - cx;
+    const dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    const clampedDist = Math.min(dist, maxRadius);
+    const angle = Math.atan2(dy, dx);
+    const kx = clampedDist * Math.cos(angle);
+    const ky = clampedDist * Math.sin(angle);
+
+    if (joystickKnobRef.current) {
+      joystickKnobRef.current.style.transform = `translate3d(${kx.toFixed(1)}px, ${ky.toFixed(1)}px, 0)`;
+    }
+
+    const normalizedMag = Math.min(1, dist / maxRadius);
+    if (normalizedMag < 0.14 || dist === 0) {
+      analogMoveRef.current = { x: 0, z: 0, active: false };
+    } else {
+      analogMoveRef.current = {
+        x: (dx / dist) * normalizedMag,
+        z: (dy / dist) * normalizedMag,
+        active: true,
+      };
+    }
+  }, []);
+
+  const handleJoystickPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (uiBlockedRef.current || joystickPointerIdRef.current !== null) return;
+
+    joystickPointerIdRef.current = e.pointerId;
+    setJoystickActive(true);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore capture failures
+    }
+    updateJoystickFromClient(e.clientX, e.clientY);
+  };
+
+  const handleJoystickPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (joystickPointerIdRef.current !== e.pointerId) return;
+    e.preventDefault();
+    updateJoystickFromClient(e.clientX, e.clientY);
+  };
+
+  const handleJoystickPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (joystickPointerIdRef.current !== e.pointerId) return;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore capture release errors
+    }
+    resetTouchMovement();
   };
 
   // Graceful fallback to existing 2.5D adventure world
@@ -1694,7 +1814,7 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
 
   return (
     <div
-      className="relative h-[calc(100vh-4rem)] min-h-[540px] w-full overflow-hidden bg-[#0E1620]"
+      className="relative h-[calc(100dvh-4rem)] min-h-[380px] w-full overflow-hidden bg-[#0E1620] sm:min-h-[480px]"
       aria-label="Lesson 6 3D Adventure: The Lost Shopping List"
     >
       {/* Dedicated Edge-to-Edge WebGL Canvas Container */}
@@ -1918,9 +2038,9 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
         </div>
       )}
 
-      {/* Contextual Floating [E] Interaction Prompt */}
-      {nearEntity && !uiBlocked && (
-        <div className="absolute bottom-20 left-1/2 z-20 -translate-x-1/2 lg:bottom-11">
+      {/* Desktop Contextual Floating [E] Interaction Prompt */}
+      {!showTouchControls && nearEntity && !uiBlocked && (
+        <div className="absolute bottom-11 left-1/2 z-20 -translate-x-1/2">
           <button
             type="button"
             onClick={() => triggerEntity(nearEntity.id)}
@@ -1945,12 +2065,12 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
       )}
 
       {/* Desktop Whisper-Quiet Hint (Bottom-Left) + Camera Zoom Controls (Bottom-Right) */}
-      {!uiBlocked && (
+      {!showTouchControls && !uiBlocked && (
         <>
-          <div className="pointer-events-none absolute bottom-2.5 left-4 z-10 hidden text-[10px] tracking-[0.06em] text-[#F1E5CC]/58 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] lg:block">
+          <div className="pointer-events-none absolute bottom-2.5 left-4 z-10 text-[10px] tracking-[0.06em] text-[#F1E5CC]/58 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
             WASD move · Drag orbit · E interact · B bag · J journal
           </div>
-          <div className="absolute bottom-2.5 right-4 z-10 hidden items-center divide-x divide-[#D5A34A]/18 border border-[#D5A34A]/26 bg-[#0C1817]/70 lg:flex">
+          <div className="absolute bottom-2.5 right-4 z-10 flex items-center divide-x divide-[#D5A34A]/18 border border-[#D5A34A]/26 bg-[#0C1817]/70">
             <button
               type="button"
               aria-label="Zoom in"
@@ -1988,64 +2108,81 @@ export const Lesson6World3D: React.FC<Lesson6World3DProps> = ({
         </>
       )}
 
-      {/* Mobile Touch D-Pad + Contextual Action Button */}
-      {!uiBlocked && (
-        <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex items-end justify-between lg:hidden">
-          <div className="pointer-events-auto grid grid-cols-3 gap-1">
-            <div />
-            <button
-              type="button"
-              aria-label="Walk forward"
-              onPointerDown={() => setDpad('up', true)}
-              onPointerUp={() => setDpad('up', false)}
-              onPointerLeave={() => setDpad('up', false)}
-              onPointerCancel={() => setDpad('up', false)}
-              className="flex h-10 w-10 items-center justify-center border border-[#D5A34A]/65 bg-[#0F1E1C]/86 text-[#E5C17B] active:bg-[#8F2028]"
+      {/* Mobile & Touch Tablet Virtual Movement Thumbstick + Action Prompt */}
+      {showTouchControls && !uiBlocked && (
+        <div
+          className="pointer-events-none absolute z-30 flex items-end justify-between"
+          style={{
+            left: 'calc(env(safe-area-inset-left, 0px) + 0.75rem)',
+            right: 'calc(env(safe-area-inset-right, 0px) + 0.75rem)',
+            bottom: 'calc(env(safe-area-inset-bottom, 0px) + 0.875rem)',
+          }}
+        >
+          <div className="pointer-events-auto flex flex-col items-center gap-1">
+            <div
+              ref={joystickPadRef}
+              role="application"
+              aria-label="Movement thumbstick. Touch and drag to walk."
+              onPointerDown={handleJoystickPointerDown}
+              onPointerMove={handleJoystickPointerMove}
+              onPointerUp={handleJoystickPointerEnd}
+              onPointerCancel={handleJoystickPointerEnd}
+              className={`relative flex h-28 w-28 touch-none select-none items-center justify-center rounded-full border-2 shadow-[0_10px_28px_rgba(0,0,0,0.62)] transition-colors sm:h-32 sm:w-32 ${
+                joystickActive
+                  ? 'border-[#E5C17B] bg-[#0F1E1C]/88'
+                  : 'border-[#D5A34A]/65 bg-[#0F1E1C]/78'
+              }`}
             >
-              <ArrowUp className="h-4 w-4" />
-            </button>
-            <div />
-            <button
-              type="button"
-              aria-label="Walk left"
-              onPointerDown={() => setDpad('left', true)}
-              onPointerUp={() => setDpad('left', false)}
-              onPointerLeave={() => setDpad('left', false)}
-              onPointerCancel={() => setDpad('left', false)}
-              className="flex h-10 w-10 items-center justify-center border border-[#D5A34A]/65 bg-[#0F1E1C]/86 text-[#E5C17B] active:bg-[#8F2028]"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="Walk back"
-              onPointerDown={() => setDpad('down', true)}
-              onPointerUp={() => setDpad('down', false)}
-              onPointerLeave={() => setDpad('down', false)}
-              onPointerCancel={() => setDpad('down', false)}
-              className="flex h-10 w-10 items-center justify-center border border-[#D5A34A]/65 bg-[#0F1E1C]/86 text-[#E5C17B] active:bg-[#8F2028]"
-            >
-              <ArrowDown className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="Walk right"
-              onPointerDown={() => setDpad('right', true)}
-              onPointerUp={() => setDpad('right', false)}
-              onPointerLeave={() => setDpad('right', false)}
-              onPointerCancel={() => setDpad('right', false)}
-              className="flex h-10 w-10 items-center justify-center border border-[#D5A34A]/65 bg-[#0F1E1C]/86 text-[#E5C17B] active:bg-[#8F2028]"
-            >
-              <ArrowRight className="h-4 w-4" />
-            </button>
+              {/* Subtle inner guide ring */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-3 rounded-full border border-[#D5A34A]/28"
+              />
+
+              {/* Cardinal directional cues */}
+              <ArrowUp
+                aria-hidden="true"
+                className="pointer-events-none absolute top-2 h-3.5 w-3.5 text-[#E5C17B]/75"
+              />
+              <ArrowDown
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-2 h-3.5 w-3.5 text-[#E5C17B]/75"
+              />
+              <ArrowLeft
+                aria-hidden="true"
+                className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-[#E5C17B]/75"
+              />
+              <ArrowRight
+                aria-hidden="true"
+                className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-[#E5C17B]/75"
+              />
+
+              {/* Tactile Draggable Brass & Lacquer Thumb Knob */}
+              <div
+                ref={joystickKnobRef}
+                aria-hidden="true"
+                className={`pointer-events-none flex h-12 w-12 items-center justify-center rounded-full border-2 shadow-[0_4px_14px_rgba(0,0,0,0.6)] transition-colors ${
+                  joystickActive
+                    ? 'border-[#FAF4E8] bg-[#8F2028]'
+                    : 'border-[#E5C17B] bg-[#182D2B]/95'
+                }`}
+              >
+                <span className="h-3 w-3 rounded-full bg-[#E5C17B]/90" />
+              </div>
+            </div>
+            <span className="pointer-events-none rounded bg-[#0C1817]/75 px-2 py-0.5 text-[9.5px] font-medium tracking-wide text-[#F1E5CC]/80">
+              Move · Drag right side to look
+            </span>
           </div>
+
           {nearEntity && (
             <button
               type="button"
               onClick={() => triggerEntity(nearEntity.id)}
-              className="pointer-events-auto border-2 border-[#E5C17B] bg-[#8F2028] px-4 py-2.5 text-xs font-semibold text-[#F1E5CC] shadow-xl active:bg-[#A92831]"
+              className="pointer-events-auto min-h-[48px] touch-none select-none rounded-xl border-2 border-[#E5C17B] bg-[#8F2028]/95 px-4 py-2.5 text-xs font-semibold text-[#F1E5CC] shadow-[0_10px_28px_rgba(0,0,0,0.7)] active:scale-95 active:bg-[#A92831]"
             >
-              {nearEntity.promptAction}
+              <span className="block text-[10px] font-bold text-[#E5C17B]">{nearEntity.zh}</span>
+              <span>{nearEntity.promptAction}</span>
             </button>
           )}
         </div>

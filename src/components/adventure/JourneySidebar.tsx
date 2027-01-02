@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   X,
   Compass,
   Check,
   ChevronRight,
+  GripVertical,
   Maximize2,
 } from 'lucide-react';
 import {
@@ -102,6 +103,60 @@ const L6_STAGES: LessonStageNode[] = [
   L5_STAGES[3],
 ];
 
+const MAP_SHORTCUT_POS_KEY = 'zhongguo_zhilv_map_shortcut_pos_v1';
+const DRAG_THRESHOLD_PX = 6;
+
+interface ShortcutPoint {
+  x: number;
+  y: number;
+}
+
+function loadSavedShortcutPos(): ShortcutPoint | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(MAP_SHORTCUT_POS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ShortcutPoint>;
+    if (
+      typeof parsed?.x === 'number' &&
+      Number.isFinite(parsed.x) &&
+      typeof parsed?.y === 'number' &&
+      Number.isFinite(parsed.y)
+    ) {
+      return { x: parsed.x, y: parsed.y };
+    }
+  } catch {
+    // Ignore storage failures
+  }
+  return null;
+}
+
+function saveShortcutPos(pos: ShortcutPoint | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (pos) {
+      window.sessionStorage.setItem(MAP_SHORTCUT_POS_KEY, JSON.stringify(pos));
+    } else {
+      window.sessionStorage.removeItem(MAP_SHORTCUT_POS_KEY);
+    }
+  } catch {
+    // Ignore storage failures
+  }
+}
+
+function readSafeAreaInsets(probeEl: HTMLDivElement | null) {
+  if (typeof window === 'undefined' || !probeEl) {
+    return { top: 0, right: 0, bottom: 0, left: 0 };
+  }
+  const cs = window.getComputedStyle(probeEl);
+  return {
+    top: parseFloat(cs.paddingTop) || 0,
+    right: parseFloat(cs.paddingRight) || 0,
+    bottom: parseFloat(cs.paddingBottom) || 0,
+    left: parseFloat(cs.paddingLeft) || 0,
+  };
+}
+
 export const JourneySidebar: React.FC<JourneySidebarProps> = ({
   isOpen,
   onToggle,
@@ -123,6 +178,179 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
   onJumpTrainingActivity,
   onOpenFullMap,
 }) => {
+  const [customPos, setCustomPos] = useState<ShortcutPoint | null>(loadSavedShortcutPos);
+  const [renderedPos, setRenderedPos] = useState<ShortcutPoint | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const shortcutRef = useRef<HTMLElement | null>(null);
+  const safeAreaProbeRef = useRef<HTMLDivElement | null>(null);
+  const suppressClickRef = useRef(false);
+  const dragRef = useRef<{
+    active: boolean;
+    pointerId: number | null;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+    moved: boolean;
+  }>({
+    active: false,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    originX: 0,
+    originY: 0,
+    moved: false,
+  });
+
+  const clampShortcutPoint = useCallback(
+    (x: number, y: number): ShortcutPoint => {
+      const vw = window.innerWidth || 375;
+      const vh = window.innerHeight || 667;
+      const rect = shortcutRef.current?.getBoundingClientRect();
+      const btnW = rect?.width || (vw < 640 ? 186 : 230);
+      const btnH = rect?.height || 58;
+      const insets = readSafeAreaInsets(safeAreaProbeRef.current);
+
+      const minX = Math.max(10, insets.left + 10);
+      const maxX = Math.max(minX, vw - btnW - Math.max(10, insets.right + 10));
+      const topBarOffset = route === 'entrance' ? 0 : 64;
+      const minY = topBarOffset + insets.top + 10;
+      const maxY = Math.max(minY, vh - btnH - Math.max(12, insets.bottom + 12));
+
+      return {
+        x: Math.round(Math.min(maxX, Math.max(minX, x))),
+        y: Math.round(Math.min(maxY, Math.max(minY, y))),
+      };
+    },
+    [route]
+  );
+
+  const computeDefaultShortcutPoint = useCallback((): ShortcutPoint => {
+    const vw = window.innerWidth || 375;
+    const vh = window.innerHeight || 667;
+    const rect = shortcutRef.current?.getBoundingClientRect();
+    const btnW = rect?.width || (vw < 640 ? 186 : 230);
+    const btnH = rect?.height || 58;
+    const insets = readSafeAreaInsets(safeAreaProbeRef.current);
+
+    if (vw < 1024) {
+      // Default on bottom-right above any contextual interact button so lower-left
+      // 3D movement controls stay completely unobstructed.
+      const x = vw - btnW - Math.max(12, insets.right + 12);
+      const y = vh - btnH - Math.max(76, insets.bottom + 76);
+      return clampShortcutPoint(x, y);
+    }
+
+    const leftOffset = Math.max(20, insets.left + 20);
+    const bottomOffset =
+      activeLessonId === 'lesson-6' && activeLessonZone === 'story-3d'
+        ? Math.max(38, insets.bottom + 38)
+        : Math.max(20, insets.bottom + 20);
+    return clampShortcutPoint(leftOffset, vh - btnH - bottomOffset);
+  }, [activeLessonId, activeLessonZone, clampShortcutPoint]);
+
+  const syncShortcutPosition = useCallback(() => {
+    if (isOpen) return;
+    if (customPos) {
+      setRenderedPos(clampShortcutPoint(customPos.x, customPos.y));
+    } else {
+      setRenderedPos(computeDefaultShortcutPoint());
+    }
+  }, [clampShortcutPoint, computeDefaultShortcutPoint, customPos, isOpen]);
+
+  useLayoutEffect(() => {
+    syncShortcutPosition();
+  }, [syncShortcutPosition]);
+
+  useEffect(() => {
+    if (isOpen) return;
+    const onResize = () => syncShortcutPosition();
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    window.visualViewport?.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+      window.visualViewport?.removeEventListener('resize', onResize);
+    };
+  }, [isOpen, syncShortcutPosition]);
+
+  const handleShortcutPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const asideRect = shortcutRef.current?.getBoundingClientRect();
+    const currentPos = renderedPos ?? computeDefaultShortcutPoint();
+    const originX = asideRect ? asideRect.left : currentPos.x;
+    const originY = asideRect ? asideRect.top : currentPos.y;
+
+    dragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX,
+      originY,
+      moved: false,
+    };
+    suppressClickRef.current = false;
+
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore environments where pointer capture is unavailable
+    }
+  };
+
+  const handleShortcutPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (!d.active || d.pointerId !== e.pointerId) return;
+
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (!d.moved && Math.hypot(dx, dy) > DRAG_THRESHOLD_PX) {
+      d.moved = true;
+      setIsDragging(true);
+    }
+
+    if (d.moved) {
+      e.preventDefault();
+      const clamped = clampShortcutPoint(d.originX + dx, d.originY + dy);
+      setRenderedPos(clamped);
+    }
+  };
+
+  const finishShortcutDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (!d.active || d.pointerId !== e.pointerId) return;
+
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore pointer capture release errors
+    }
+
+    const wasMoved = d.moved;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    d.active = false;
+    d.pointerId = null;
+    d.moved = false;
+    setIsDragging(false);
+
+    if (wasMoved) {
+      suppressClickRef.current = true;
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 80);
+      const finalPos = clampShortcutPoint(d.originX + dx, d.originY + dy);
+      setRenderedPos(finalPos);
+      setCustomPos(finalPos);
+      saveShortcutPos(finalPos);
+    }
+  };
+
   const l5Summary = getLessonCompletionSummary(
     'lesson-5',
     adventure.completedZones,
@@ -178,20 +406,55 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
 
   return (
     <>
-      {/* 1. COLLAPSED STATE: Tactical Folded Map Floating Control */}
+      {/* Hidden safe-area inset probe so JS drag bounds honor notched devices */}
+      <div
+        ref={safeAreaProbeRef}
+        aria-hidden="true"
+        className="pointer-events-none invisible fixed inset-0 -z-50"
+        style={{
+          paddingTop: 'env(safe-area-inset-top, 0px)',
+          paddingRight: 'env(safe-area-inset-right, 0px)',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+          paddingLeft: 'env(safe-area-inset-left, 0px)',
+        }}
+      />
+
+      {/* 1. COLLAPSED STATE: Draggable Floating Adventure Map Shortcut */}
       {!isOpen && (
         <aside
-          aria-label="Toggle Adventure Journey Map"
-          className="fixed bottom-4 left-4 z-40 transition-all duration-300 sm:bottom-5 sm:left-5"
+          ref={shortcutRef}
+          aria-label="Draggable Adventure Journey Map Shortcut"
+          style={
+            renderedPos
+              ? { left: `${renderedPos.x}px`, top: `${renderedPos.y}px` }
+              : {
+                  right: 'calc(env(safe-area-inset-right, 0px) + 0.75rem)',
+                  bottom: 'calc(env(safe-area-inset-bottom, 0px) + 4.75rem)',
+                }
+          }
+          className="fixed z-40 max-w-[calc(100vw-20px)] touch-none select-none"
         >
           <button
             type="button"
-            onClick={() => {
+            onPointerDown={handleShortcutPointerDown}
+            onPointerMove={handleShortcutPointerMove}
+            onPointerUp={finishShortcutDrag}
+            onPointerCancel={finishShortcutDrag}
+            onClick={(e) => {
+              if (suppressClickRef.current) {
+                suppressClickRef.current = false;
+                e.preventDefault();
+                return;
+              }
               playChime('select', muted);
               onToggle();
             }}
-            aria-label="Open interactive learning journey companion map"
-            className="group relative flex items-center gap-3 overflow-hidden rounded-2xl border-2 border-[#8F2028] bg-[#EFE3C8] px-3.5 py-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)] transition-all duration-200 hover:-translate-y-1 hover:border-[#D5A34A] hover:shadow-[0_16px_40px_rgba(213,163,74,0.35)]"
+            aria-label="Open interactive learning journey companion map. Drag to reposition."
+            className={`group relative flex min-h-[48px] touch-none select-none items-center gap-2 overflow-hidden rounded-2xl border-2 bg-[#EFE3C8] px-2.5 py-2 shadow-[0_12px_32px_rgba(0,0,0,0.65)] sm:gap-3 sm:px-3.5 sm:py-2.5 ${
+              isDragging
+                ? 'scale-105 cursor-grabbing border-[#D5A34A] shadow-[0_18px_42px_rgba(213,163,74,0.45)]'
+                : 'cursor-grab border-[#8F2028] transition-transform duration-200 hover:-translate-y-1 hover:border-[#D5A34A] hover:shadow-[0_16px_40px_rgba(213,163,74,0.35)]'
+            }`}
             style={{
               backgroundImage:
                 'linear-gradient(135deg, #F7EFE1 0%, #EFE3C8 40%, #DECBA2 100%)',
@@ -200,29 +463,29 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
             {/* Parchment Fold Crease Simulation */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-12 w-[1px] bg-[#B0996E]/50 shadow-[1px_0_2px_rgba(255,255,255,0.4)]"
+              className="pointer-events-none absolute inset-y-0 left-10 w-[1px] bg-[#B0996E]/50 shadow-[1px_0_2px_rgba(255,255,255,0.4)] sm:left-12"
             />
 
             {/* Mascot Avatar with Straw Hat */}
-            <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#8F2028]/80 bg-[#F5ECDB] shadow-inner transition-transform group-hover:scale-105">
-              <TravelerMascot size="xs" animated={true} />
+            <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#8F2028]/80 bg-[#F5ECDB] shadow-inner transition-transform group-hover:scale-105 sm:h-10 sm:w-10">
+              <TravelerMascot size="xs" animated={!isDragging} />
             </div>
 
             {/* Map Label, Location Indicator & Mini Rewards */}
-            <div className="flex flex-col items-start text-left">
+            <div className="flex min-w-0 flex-col items-start text-left">
               <div className="flex items-center gap-1.5">
-                <span className="font-serif text-sm font-bold leading-none text-[#29231F]">
+                <span className="font-serif text-xs font-bold leading-none text-[#29231F] sm:text-sm">
                   寻宝历险
                 </span>
-                <span className="text-[10px] font-semibold text-[#8F5B1F]">
+                <span className="hidden text-[10px] font-semibold text-[#8F5B1F] sm:inline">
                   Journey Map
                 </span>
               </div>
 
-              <div className="mt-1 flex items-center gap-1.5">
-                <div className="flex items-center gap-1 rounded bg-[#8F2028]/10 px-2 py-0.5">
+              <div className="mt-1 flex items-center gap-1 sm:gap-1.5">
+                <div className="flex items-center gap-1 rounded bg-[#8F2028]/10 px-1.5 py-0.5 sm:px-2">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#8F2028] animate-pulse" />
-                  <span className="font-display text-[10px] font-bold text-[#8F2028] tracking-tight">
+                  <span className="font-display text-[9.5px] font-bold text-[#8F2028] tracking-tight sm:text-[10px]">
                     {activeLessonId === 'lesson-5'
                       ? `L5 · ${activeLessonZone.toUpperCase()}`
                       : activeLessonId === 'lesson-6'
@@ -238,16 +501,21 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                       : 'City Map · 城市'}
                   </span>
                 </div>
-                <span className="tabular-nums text-[10px] font-bold text-[#7A5214]">
+                <span className="tabular-nums text-[9.5px] font-bold text-[#7A5214] sm:text-[10px]">
                   ⭐ {totalStars}
                 </span>
               </div>
             </div>
 
+            <GripVertical
+              className="ml-0.5 h-3.5 w-3.5 shrink-0 text-[#8F5B1F]/55"
+              aria-hidden="true"
+            />
+
             {/* Corner Decorative Ribbon */}
             <div
               aria-hidden="true"
-              className="absolute -right-6 -top-6 h-12 w-12 rotate-45 bg-[#D5A34A]/25"
+              className="pointer-events-none absolute -right-6 -top-6 h-12 w-12 rotate-45 bg-[#D5A34A]/25"
             />
           </button>
         </aside>

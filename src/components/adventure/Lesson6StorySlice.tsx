@@ -1224,7 +1224,7 @@ export const Lesson6StorySlice: React.FC<Lesson6StorySliceProps> = ({
   );
 
   return (
-    <div className="relative flex min-h-[calc(100vh-4rem)] w-full flex-col overflow-hidden bg-[#0D1A18]">
+    <div className="relative flex min-h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden bg-[#0D1A18]">
       {/* Top In-World Objective Compass & Escape Strip */}
       <div className="relative z-20 flex flex-wrap items-center justify-between gap-3 border-b border-[#D5A34A]/35 bg-[#10201E]/95 px-4 py-2.5 backdrop-blur-md md:px-6">
         <div className="flex flex-wrap items-center gap-3">
@@ -1293,7 +1293,7 @@ export const Lesson6StorySlice: React.FC<Lesson6StorySliceProps> = ({
       <div
         ref={stageRef}
         className="relative flex-1 overflow-hidden bg-[#0B1513] select-none"
-        style={{ height: `${STAGE_HEIGHT}px`, minHeight: '470px', maxHeight: '600px' }}
+        style={{ height: `${STAGE_HEIGHT}px`, minHeight: '340px', maxHeight: '600px' }}
       >
         {/* Scrollable World Camera Layer */}
         <div
@@ -1781,17 +1781,28 @@ export const Lesson6StorySlice: React.FC<Lesson6StorySliceProps> = ({
 
         {/* Compact Mobile Touch D-Pad + Interact Button */}
         {!uiBlocked && (
-          <div className="absolute bottom-3 inset-x-3 z-20 flex items-end justify-between lg:hidden">
-            <div className="grid grid-cols-3 gap-1">
+          <div
+            className="pointer-events-none absolute inset-x-3 z-30 flex items-end justify-between lg:hidden"
+            style={{
+              bottom: 'calc(env(safe-area-inset-bottom, 0px) + 0.75rem)',
+            }}
+          >
+            <div className="pointer-events-auto grid touch-none select-none grid-cols-3 gap-1">
               <div />
               <button
                 type="button"
                 aria-label="Walk up"
-                onPointerDown={() => setDpad('up', true)}
-                onPointerUp={() => setDpad('up', false)}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  setDpad('up', true);
+                }}
+                onPointerUp={(e) => {
+                  e.stopPropagation();
+                  setDpad('up', false);
+                }}
                 onPointerLeave={() => setDpad('up', false)}
                 onPointerCancel={() => setDpad('up', false)}
-                className="flex h-10 w-10 items-center justify-center border border-[#D5A34A]/65 bg-[#10201E]/85 text-[#E5C17B] active:bg-[#8F2028]"
+                className="flex h-11 w-11 touch-none select-none items-center justify-center border border-[#D5A34A]/65 bg-[#10201E]/85 text-[#E5C17B] active:bg-[#8F2028]"
               >
                 <ArrowUp className="h-4 w-4" />
               </button>
@@ -1799,33 +1810,51 @@ export const Lesson6StorySlice: React.FC<Lesson6StorySliceProps> = ({
               <button
                 type="button"
                 aria-label="Walk left"
-                onPointerDown={() => setDpad('left', true)}
-                onPointerUp={() => setDpad('left', false)}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  setDpad('left', true);
+                }}
+                onPointerUp={(e) => {
+                  e.stopPropagation();
+                  setDpad('left', false);
+                }}
                 onPointerLeave={() => setDpad('left', false)}
                 onPointerCancel={() => setDpad('left', false)}
-                className="flex h-10 w-10 items-center justify-center border border-[#D5A34A]/65 bg-[#10201E]/85 text-[#E5C17B] active:bg-[#8F2028]"
+                className="flex h-11 w-11 touch-none select-none items-center justify-center border border-[#D5A34A]/65 bg-[#10201E]/85 text-[#E5C17B] active:bg-[#8F2028]"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 aria-label="Walk down"
-                onPointerDown={() => setDpad('down', true)}
-                onPointerUp={() => setDpad('down', false)}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  setDpad('down', true);
+                }}
+                onPointerUp={(e) => {
+                  e.stopPropagation();
+                  setDpad('down', false);
+                }}
                 onPointerLeave={() => setDpad('down', false)}
                 onPointerCancel={() => setDpad('down', false)}
-                className="flex h-10 w-10 items-center justify-center border border-[#D5A34A]/65 bg-[#10201E]/85 text-[#E5C17B] active:bg-[#8F2028]"
+                className="flex h-11 w-11 touch-none select-none items-center justify-center border border-[#D5A34A]/65 bg-[#10201E]/85 text-[#E5C17B] active:bg-[#8F2028]"
               >
                 <ArrowDown className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 aria-label="Walk right"
-                onPointerDown={() => setDpad('right', true)}
-                onPointerUp={() => setDpad('right', false)}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  setDpad('right', true);
+                }}
+                onPointerUp={(e) => {
+                  e.stopPropagation();
+                  setDpad('right', false);
+                }}
                 onPointerLeave={() => setDpad('right', false)}
                 onPointerCancel={() => setDpad('right', false)}
-                className="flex h-10 w-10 items-center justify-center border border-[#D5A34A]/65 bg-[#10201E]/85 text-[#E5C17B] active:bg-[#8F2028]"
+                className="flex h-11 w-11 touch-none select-none items-center justify-center border border-[#D5A34A]/65 bg-[#10201E]/85 text-[#E5C17B] active:bg-[#8F2028]"
               >
                 <ArrowRight className="h-4 w-4" />
               </button>
@@ -1835,7 +1864,7 @@ export const Lesson6StorySlice: React.FC<Lesson6StorySliceProps> = ({
               <button
                 type="button"
                 onClick={() => triggerEntityInteraction(nearest.entity.id)}
-                className="border-2 border-[#E5C17B] bg-[#8F2028]/95 px-4 py-2.5 text-xs font-semibold text-[#F1E5CC] shadow-xl"
+                className="pointer-events-auto min-h-[44px] touch-none select-none border-2 border-[#E5C17B] bg-[#8F2028]/95 px-4 py-2.5 text-xs font-semibold text-[#F1E5CC] shadow-xl"
               >
                 {getPromptLabel(nearest.entity).replace('[E] ', '')}
               </button>
