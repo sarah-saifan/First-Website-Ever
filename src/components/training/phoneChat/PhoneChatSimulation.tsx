@@ -2,10 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCheck,
+  ChevronDown,
+  ChevronUp,
   HelpCircle,
   MessageCircle,
   RotateCcw,
   Sparkles,
+  Target,
   Users,
   Volume2,
   Wifi,
@@ -14,7 +17,7 @@ import travelerAvatarUrl from '../../../assets/images/char_traveler_avatar_17987
 import { TRAINING_WORLD_ASSETS } from '../../../data/trainingWorldAssets';
 import {
   buildChatTurnTarget,
-  getCanonicalDialogueScripts,
+  getPhoneChatScripts,
 } from '../../../data/trainingWorldContent';
 import { getChatScenarioMeta } from '../../../data/phoneChatScenarios';
 import {
@@ -33,6 +36,7 @@ import { playChime, speakMandarin, stopSpeech } from '../../../utils/audio';
 import { AnnotatedProse } from '../../AnnotatedProse';
 import { ChineseText } from '../../ChineseText';
 import { SourceBadge } from '../../SourceBadge';
+import { TravelerMascot } from '../../adventure/TravelerMascot';
 import { TrainingSessionSummary } from '../shared/TrainingSessionSummary';
 import { TrainingShellHeader } from '../shared/TrainingShellHeader';
 import { PinyinImeBar } from './PinyinImeBar';
@@ -120,7 +124,7 @@ export const PhoneChatSimulation: React.FC<PhoneChatSimulationProps> = ({
   onBackToHub,
   onNextDifficulty,
 }) => {
-  const scripts = useMemo(() => getCanonicalDialogueScripts(scope), [scope]);
+  const scripts = useMemo(() => getPhoneChatScripts(scope), [scope]);
 
   const canRestore =
     savedSession &&
@@ -150,6 +154,7 @@ export const PhoneChatSimulation: React.FC<PhoneChatSimulationProps> = ({
   const [typingSpeakerZh, setTypingSpeakerZh] = useState<string>('');
   const [typingSpeakerPinyin, setTypingSpeakerPinyin] = useState<string>('');
   const [revealedEnIds, setRevealedEnIds] = useState<Record<string, boolean>>({});
+  const [showGuide, setShowGuide] = useState<boolean>(true);
   const [score, setScore] = useState<number>(() => (canRestore ? savedSession.payload.score : 0));
   const [hintsUsed, setHintsUsed] = useState<number>(() =>
     canRestore ? savedSession.payload.hintsUsed : 0
@@ -158,9 +163,11 @@ export const PhoneChatSimulation: React.FC<PhoneChatSimulationProps> = ({
     canRestore ? savedSession.payload.review : []
   );
 
+  const threadScrollRef = useRef<HTMLDivElement | null>(null);
   const threadEndRef = useRef<HTMLDivElement | null>(null);
   const timersRef = useRef<number[]>([]);
   const completedRef = useRef(false);
+  const resumeAttemptedRef = useRef(false);
 
   const activeScript: CanonicalDialogueScript | undefined =
     scripts.find((s) => s.id === scriptId) ?? scripts[0];
@@ -206,8 +213,33 @@ export const PhoneChatSimulation: React.FC<PhoneChatSimulationProps> = ({
   }, []);
 
   useEffect(() => {
-    threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    const el = threadScrollRef.current;
+    if (el) {
+      if (typeof el.scrollTo === 'function') {
+        el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      } else {
+        el.scrollTop = el.scrollHeight;
+      }
+    }
   }, [messages.length, typing, feedback]);
+
+  // Safeguard: if a saved session restores onto a partner line, resume partner delivery so input doesn't stay disabled
+  useEffect(() => {
+    if (resumeAttemptedRef.current) return;
+    if (
+      canRestore &&
+      phase === 'chat' &&
+      activeScript &&
+      currentLine &&
+      currentLine.speakerZh !== mySpeakerZh &&
+      !typing &&
+      timersRef.current.length === 0
+    ) {
+      resumeAttemptedRef.current = true;
+      deliverPartnerSequence(activeScript, lineIdx, messages, score);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, activeScript?.id, lineIdx, typing]);
 
   useEffect(() => {
     if (!activeScript || phase === 'done') return;
@@ -348,6 +380,7 @@ export const PhoneChatSimulation: React.FC<PhoneChatSimulationProps> = ({
     clearScheduledTimers();
     stopSpeech();
     completedRef.current = false;
+    resumeAttemptedRef.current = true;
     playChime('enter', muted);
     setScriptId(script.id);
     setTokens([]);
@@ -538,20 +571,116 @@ export const PhoneChatSimulation: React.FC<PhoneChatSimulationProps> = ({
 
         <div className="relative z-10 p-4 sm:p-5 md:p-7">
           {/* ---------------------------------------------------------------
-              PHASE 1: Charming Contact / Thread Picker
+              PHASE 1: Friendly Welcome Guide + Contact / Thread Picker
           --------------------------------------------------------------- */}
           {phase === 'select' && (
             <div className="animate-stage-in mx-auto max-w-5xl space-y-5">
+              {/* Compact Friendly First-Visit Panda Guide */}
+              <div className="rounded-3xl border-2 border-[#E5C17B]/65 bg-[#FAF4E8]/96 p-4 shadow-xl sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <TravelerMascot size="sm" animated={false} />
+                    <div>
+                      <h2 className="text-sm font-bold text-[#29231F] sm:text-base">
+                        How to Play Phone Chat
+                      </h2>
+                      <p className="text-xs text-[#5C4426]">
+                        {difficulty === 'easy'
+                          ? 'Easy Mode: Tap words from the tray (or type Pinyin) · English shown.'
+                          : difficulty === 'standard'
+                          ? 'Standard Mode: Type Pinyin, pick Chinese words · Peek English anytime.'
+                          : 'Challenge Mode: Type Pinyin independently · Use goals & hints if stuck.'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowGuide((prev) => !prev)}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#D9CBB2] bg-white px-3 py-1 text-[11px] font-bold text-[#5C4426] hover:border-[#2D6A4F] hover:text-[#2D6A4F]"
+                  >
+                    <span>{showGuide ? 'Hide steps' : 'Show steps'}</span>
+                    {showGuide ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                </div>
+
+                {showGuide && (
+                  <div className="mt-3.5 grid gap-3 border-t border-[#E2D4BA] pt-3.5 md:grid-cols-[1.35fr_1fr] md:items-center">
+                    <ol className="grid gap-2 sm:grid-cols-2">
+                      {[
+                        'Read the incoming message.',
+                        'Write your reply in Chinese.',
+                        'Choose the correct Chinese words using the input bar.',
+                        'Send your message and continue the conversation.',
+                      ].map((stepText, idx) => (
+                        <li
+                          key={stepText}
+                          className="flex items-start gap-2 rounded-2xl border border-[#E2D4BA] bg-white px-3 py-2 text-xs font-semibold text-[#29231F]"
+                        >
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#2D6A4F] text-[10px] font-bold text-white tabular-nums">
+                            {idx + 1}
+                          </span>
+                          <span className="leading-snug">{stepText}</span>
+                        </li>
+                      ))}
+                    </ol>
+
+                    {/* Tiny Illustrated Mini-Example */}
+                    <div className="rounded-2xl border border-[#D5A34A]/60 bg-[#F4ECE0] p-3">
+                      <span className="block text-[10px] font-bold tracking-wide text-[#8F5B1F] uppercase">
+                        Quick Example
+                      </span>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+                        <span className="rounded-xl border border-[#D9CBB2] bg-white px-2.5 py-1">
+                          <ChineseText
+                            zh="今天几号？"
+                            pinyin="Jīntiān jǐ hào?"
+                            size="xs"
+                            tone="dark"
+                            align="left"
+                          />
+                        </span>
+                        <span className="font-bold text-[#8F5B1F]" aria-hidden="true">
+                          →
+                        </span>
+                        <span className="rounded-xl border border-[#2D6A4F]/40 bg-[#F1FAF5] px-2 py-1 font-mono text-[11px] font-bold text-[#2D6A4F]">
+                          jintian
+                        </span>
+                        <span className="font-bold text-[#8F5B1F]" aria-hidden="true">
+                          →
+                        </span>
+                        <span className="rounded-xl bg-[#C84B31] px-2.5 py-1">
+                          <ChineseText
+                            zh="今天8号"
+                            pinyin="Jīntiān bā hào"
+                            size="xs"
+                            tone="light"
+                            align="left"
+                            zhClassName="text-white"
+                            pinyinClassName="text-[#FFE6B8]"
+                          />
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div className="flex flex-wrap items-end justify-between gap-3">
-                <div className="space-y-1">
+                <div className="space-y-0.5">
                   <p className="text-xs font-bold tracking-[0.16em] text-[#E5C17B] uppercase">
-                    Choose a Chat to Join
+                    Choose a Chat to Start
                   </p>
                   <p className="text-sm text-[#F1E5CC]/85">
-                    Read real Lesson 5 &amp; 6 messages, type Pinyin to build Chinese replies, and chat naturally.
+                    Pick any conversation below to jump right in.
                   </p>
                 </div>
-                <SourceBadge kind="original" tone="light" />
+                <span className="text-[10px] font-semibold tracking-[0.12em] text-[#E5C17B]/90 uppercase">
+                  {scripts.length} Chats · Lesson 5 &amp; 6
+                </span>
               </div>
 
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -567,7 +696,7 @@ export const PhoneChatSimulation: React.FC<PhoneChatSimulationProps> = ({
                       key={sc.id}
                       type="button"
                       onClick={() => handleOpenChat(sc)}
-                      className="group flex flex-col justify-between gap-3.5 rounded-3xl border-2 border-[#E5C17B]/55 bg-[#FAF4E8] p-5 text-left shadow-xl transition-all hover:-translate-y-1 hover:border-[#C84B31] hover:bg-white"
+                      className="group flex flex-col justify-between gap-3 rounded-3xl border-2 border-[#E5C17B]/55 bg-[#FAF4E8] p-5 text-left shadow-xl transition-all hover:-translate-y-1 hover:border-[#C84B31] hover:bg-white"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="rounded-full bg-[#2D6A4F] px-2.5 py-0.5 text-[10px] font-bold text-[#FAF4E8]">
@@ -617,13 +746,28 @@ export const PhoneChatSimulation: React.FC<PhoneChatSimulationProps> = ({
                         {meta?.introEn ?? sc.settingEn}
                       </p>
 
-                      <div className="flex items-center justify-between border-t border-[#E2D4BA] pt-2.5 text-[11px] font-bold">
-                        <span className="text-[#8F5B1F]">
-                          {playerTurns} replies to send
-                        </span>
+                      {meta?.objectiveEn && (
+                        <div className="rounded-2xl border border-[#D9CBB2] bg-white px-3 py-2">
+                          <span className="inline-flex items-center gap-1 text-[9px] font-bold tracking-wider text-[#2D6A4F] uppercase">
+                            <Target className="h-3 w-3" />
+                            Your Goal
+                          </span>
+                          <p className="mt-0.5 text-[11px] font-semibold leading-snug text-[#29231F]">
+                            {meta.objectiveEn}
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between gap-2 border-t border-[#E2D4BA] pt-2.5 text-[11px] font-bold">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[#8F5B1F]">
+                            {playerTurns} replies
+                          </span>
+                          <SourceBadge kind={sc.source} tone="dark" />
+                        </div>
                         <span className="inline-flex items-center gap-1 text-[#C84B31] transition-transform group-hover:translate-x-0.5">
                           <MessageCircle className="h-3.5 w-3.5" />
-                          Open Chat
+                          Start Chat
                         </span>
                       </div>
                     </button>
@@ -645,7 +789,7 @@ export const PhoneChatSimulation: React.FC<PhoneChatSimulationProps> = ({
                     <span className="rounded-full bg-[#2D6A4F] px-2.5 py-0.5 text-[10px] font-bold text-[#FAF4E8]">
                       {activeScript.label}
                     </span>
-                    <SourceBadge kind="original" tone="dark" />
+                    <SourceBadge kind={activeScript.source} tone="dark" />
                   </div>
 
                   <div className="mt-3">
@@ -660,13 +804,19 @@ export const PhoneChatSimulation: React.FC<PhoneChatSimulationProps> = ({
                   </div>
 
                   {scenarioMeta?.objectiveEn && (
-                    <p className="mt-2.5 text-xs leading-relaxed text-[#5C4426]">
-                      {scenarioMeta.objectiveEn}
-                    </p>
+                    <div className="mt-2.5 rounded-2xl border border-[#2D6A4F]/25 bg-[#F1FAF5] px-3 py-2">
+                      <span className="inline-flex items-center gap-1 text-[9px] font-bold tracking-wider text-[#2D6A4F] uppercase">
+                        <Target className="h-3 w-3" />
+                        Conversation Goal
+                      </span>
+                      <p className="mt-0.5 text-xs font-semibold leading-snug text-[#29231F]">
+                        {scenarioMeta.objectiveEn}
+                      </p>
+                    </div>
                   )}
 
-                  {scenarioMeta?.example && (
-                    <div className="mt-3 rounded-2xl border border-[#D9CBB2] bg-white px-3 py-2">
+                  {difficulty !== 'challenge' && scenarioMeta?.example && (
+                    <div className="mt-2.5 rounded-2xl border border-[#D9CBB2] bg-white px-3 py-2">
                       <span className="block text-[9px] font-bold tracking-wider text-[#8F5B1F] uppercase">
                         Example Reply
                       </span>
@@ -815,11 +965,25 @@ export const PhoneChatSimulation: React.FC<PhoneChatSimulationProps> = ({
                   </div>
                 </div>
 
+                {/* Compact In-Phone Situation & Goal Banner (Always visible at top of chat) */}
+                {scenarioMeta?.objectiveEn && (
+                  <div className="flex items-start gap-2 border-b border-[#E2D4BA] bg-[#F1FAF5] px-3.5 py-2 text-[#1F4A3A]">
+                    <Target className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2D6A4F]" />
+                    <p className="text-[11px] font-semibold leading-snug">
+                      <span className="font-bold text-[#2D6A4F]">Goal: </span>
+                      {scenarioMeta.objectiveEn}
+                    </p>
+                  </div>
+                )}
+
                 {/* Scrollable Warm Illustrated Message Thread */}
-                <div className="adventure-scroll flex h-[50dvh] min-h-[260px] max-h-[420px] flex-col gap-3 overflow-y-auto bg-[radial-gradient(circle_at_top,_#FFFFFF_0%,_#F5EFE2_62%,_#ECE2CC_100%)] px-3 py-3.5 sm:h-[420px] sm:px-4">
+                <div
+                  ref={threadScrollRef}
+                  className="adventure-scroll flex h-[48dvh] min-h-[250px] max-h-[400px] flex-col gap-3 overflow-y-auto bg-[radial-gradient(circle_at_top,_#FFFFFF_0%,_#F5EFE2_62%,_#ECE2CC_100%)] px-3 py-3.5 sm:h-[395px] sm:px-4"
+                >
                   {/* Small In-Thread Date / Context Chip */}
                   <div className="mx-auto max-w-[92%] rounded-full bg-[#E5D7BC]/80 px-3 py-1 text-center text-[10px] font-bold text-[#5C4426]">
-                    {scenarioMeta?.contactStatusEn ?? activeScript.settingEn}
+                    {scenarioMeta?.introEn ?? scenarioMeta?.contactStatusEn ?? activeScript.settingEn}
                   </div>
 
                   {messages.map((msg) => {
@@ -866,11 +1030,11 @@ export const PhoneChatSimulation: React.FC<PhoneChatSimulationProps> = ({
                         </div>
 
                         <div
-                          className={`flex max-w-[80%] flex-col ${
+                          className={`flex max-w-[82%] flex-col ${
                             isMe ? 'items-end' : 'items-start'
                           }`}
                         >
-                          {/* Speaker Name + Pinyin in Group Chats */}
+                          {/* Speaker Name + Pinyin in Group Chats or You label */}
                           {!isMe && scenarioMeta?.isGroupChat && (
                             <div className="mb-0.5 px-1">
                               <ChineseText
@@ -906,7 +1070,7 @@ export const PhoneChatSimulation: React.FC<PhoneChatSimulationProps> = ({
                                   isMe ? 'text-[#FFE6B8]' : 'text-[#8F5B1F]'
                                 }
                                 enClassName={
-                                  isMe ? 'text-white/85 italic' : 'text-[#5C4426]/80'
+                                  isMe ? 'text-white/90 italic' : 'text-[#5C4426]/80'
                                 }
                               />
                               <button
@@ -928,7 +1092,7 @@ export const PhoneChatSimulation: React.FC<PhoneChatSimulationProps> = ({
                               <button
                                 type="button"
                                 onClick={() => toggleEnglish(msg.id)}
-                                className="mt-1 text-[9px] font-bold text-[#2D6A4F] underline decoration-dotted hover:text-[#1F4A3A]"
+                                className="mt-1 text-[10px] font-bold text-[#2D6A4F] underline decoration-dotted hover:text-[#1F4A3A]"
                               >
                                 {showEnglish ? 'Hide English' : 'Show English'}
                               </button>
@@ -937,7 +1101,7 @@ export const PhoneChatSimulation: React.FC<PhoneChatSimulationProps> = ({
 
                           {/* Timestamp & Read Receipt */}
                           <div className="mt-0.5 flex items-center gap-1 px-1 text-[9px] font-medium text-[#5C4426]/65 tabular-nums">
-                            <span>{msg.timeLabel}</span>
+                            <span>{isMe ? `You · ${msg.timeLabel}` : msg.timeLabel}</span>
                             {isMe && msg.accepted && (
                               <span className="inline-flex items-center gap-0.5 text-[#2D6A4F]">
                                 <CheckCheck className="h-3.5 w-3.5" />
@@ -1000,6 +1164,9 @@ export const PhoneChatSimulation: React.FC<PhoneChatSimulationProps> = ({
                             className="animate-typing-dot h-2 w-2 rounded-full bg-[#2D6A4F]"
                             style={{ animationDelay: '300ms' }}
                           />
+                          <span className="ml-1 text-[10px] font-medium text-[#5C4426]/70">
+                            typing…
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -1007,6 +1174,63 @@ export const PhoneChatSimulation: React.FC<PhoneChatSimulationProps> = ({
 
                   <div ref={threadEndRef} />
                 </div>
+
+                {/* Inline Turn Reply Prompt + Mobile Hint Access directly above the input bar */}
+                {isMyTurn && !typing && target && (
+                  <div className="border-t border-[#E2D4BA] bg-[#FFF8EA] px-3.5 py-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold tracking-wide text-[#8F5B1F] uppercase">
+                          <Sparkles className="h-3 w-3 text-[#D5A34A]" />
+                          What to say next
+                        </span>
+                        <p className="text-xs font-bold leading-snug text-[#29231F]">
+                          {turnMeta?.goalEn ?? target.intentCueEn}
+                        </p>
+                      </div>
+                      {hintTier < 2 && (
+                        <button
+                          type="button"
+                          onClick={handleRevealHint}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#D5A34A] bg-white px-2.5 py-1 text-[10px] font-bold text-[#8F5B1F] hover:bg-[#FFF3D6] lg:hidden"
+                        >
+                          <HelpCircle className="h-3 w-3" />
+                          <span>{hintTier === 0 ? 'Hint' : 'More Hint'}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Mobile Inline Hints (since desktop shows Hints in left companion panel) */}
+                    {hintTier >= 1 && (
+                      <div className="mt-2 space-y-1.5 rounded-xl border border-[#D5A34A]/60 bg-white px-2.5 py-2 text-[11px] lg:hidden">
+                        <ChineseText
+                          zh={turnMeta?.hint1Zh ?? target.hintKeywords}
+                          pinyin={turnMeta?.hint1Pinyin ?? target.pinyinGuide}
+                          size="xs"
+                          tone="dark"
+                          align="left"
+                        />
+                        {turnMeta?.hint1NoteEn && (
+                          <div className="text-[11px] text-[#5C4426]">
+                            <AnnotatedProse text={turnMeta.hint1NoteEn} tone="dark" />
+                          </div>
+                        )}
+                        {hintTier >= 2 && (
+                          <div className="border-t border-[#E2D4BA] pt-1.5">
+                            <p className="font-semibold text-[#2D6A4F]">
+                              {turnMeta?.hint2Pinyin ?? target.pinyinGuide}
+                            </p>
+                            {turnMeta?.hint2NoteEn && (
+                              <div className="text-[11px] text-[#5C4426]">
+                                <AnnotatedProse text={turnMeta.hint2NoteEn} tone="dark" />
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Friendly Inline Coaching Banner (Accepted / Close / Needs Revision) */}
                 {feedback && (
@@ -1040,6 +1264,7 @@ export const PhoneChatSimulation: React.FC<PhoneChatSimulationProps> = ({
                   }}
                   onSubmit={handleSubmitMessage}
                   disabled={!isMyTurn || typing}
+                  difficulty={difficulty}
                   isPhoneNumberTurn={Boolean(turnMeta?.isPhoneNumberTurn)}
                   showWordTray={difficulty === 'easy' && isMyTurn && !typing}
                   wordTray={turnMeta?.wordTray ?? []}

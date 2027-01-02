@@ -724,6 +724,367 @@ const SCENARIO_META: Record<string, ChatScenarioMeta> = {
       },
     },
   },
+
+  // ---------------------------------------------------------------------------
+  // Applied L5 · Weekend Check-In (New Scenario)
+  // ---------------------------------------------------------------------------
+  'chat-l5-sunday': {
+    scriptId: 'chat-l5-sunday',
+    contactStatusEn: 'Weekend chat',
+    contactStatusZh: '星期六',
+    contactStatusPinyin: 'Xīngqīliù',
+    introEn: 'Wang Yixue messages you on October 18th to check if you are resting and whether you can cook noodles.',
+    objectiveEn: 'Confirm Saturday & your day off, then tell her whether you can make noodles or another dish.',
+    example: { zh: '今天星期六，我休息。', pinyin: 'Jīntiān xīngqīliù, wǒ xiūxi.', en: 'Today is Saturday, I am off.' },
+    closingReaction: {
+      zh: '非常好吃！我也喜欢面条儿！',
+      pinyin: 'Fēicháng hǎochī! Wǒ yě xǐhuan miàntiáor!',
+      en: 'So tasty! I like noodles too!',
+    },
+    turns: {
+      'cl5a-2': {
+        goalEn: 'Confirm today is Saturday and that you are resting.',
+        hint1Zh: '星期六 · 休息',
+        hint1Pinyin: 'xīngqīliù · xiūxi',
+        hint1NoteEn: 'Combine 星期六 (xīngqīliù, Saturday) with 我休息 (wǒ xiūxi, I am off).',
+        hint2Pinyin: 'Jīntiān xīngqīliù, wǒ xiūxi.',
+        hint2NoteEn: 'Pattern: 今天星期六 (jīntiān xīngqīliù) + 我休息 (wǒ xiūxi).',
+        wordTray: [
+          { zh: '今天', pinyin: 'jīntiān', en: 'today' },
+          { zh: '星期六', pinyin: 'xīngqīliù', en: 'Saturday' },
+          { zh: '我', pinyin: 'wǒ', en: 'I' },
+          { zh: '休息', pinyin: 'xiūxi', en: 'rest / off' },
+        ],
+        branches: [
+          {
+            id: 'sat-rest',
+            label: 'Today is Saturday and I am off',
+            match: (n) => n.includes('星期六') && n.includes('休息'),
+            praiseEn: 'Great! Clear weekend confirmation combining day and status.',
+          },
+          {
+            id: 'sat-only',
+            label: 'Today is Saturday',
+            match: (n) => n.includes('星期六'),
+            praiseEn: 'Right day! Next time add 我休息 (wǒ xiūxi) to answer both questions.',
+          },
+        ],
+        closeKeywords: [
+          {
+            words: ['休息'],
+            feedback: 'Nice use of 休息 (xiūxi)! Also confirm it is 星期六 (xīngqīliù, Saturday).',
+          },
+        ],
+        missingHint: 'Answer both parts using 星期六 (xīngqīliù, Saturday) and 休息 (xiūxi, off).',
+      },
+      'cl5a-4': {
+        goalEn: 'Tell her you can (or cannot) make noodles — or mention another dish!',
+        hint1Zh: '我会做 · 面条儿',
+        hint1Pinyin: 'wǒ huì zuò · miàntiáor',
+        hint1NoteEn: 'Use 会 (huì, can) or 不会 (bú huì, cannot) + 做 (zuò) + food.',
+        hint2Pinyin: 'Wǒ huì zuò miàntiáor. / Wǒ bú huì zuò miàntiáor.',
+        hint2NoteEn: 'Both yes and no replies are natural here!',
+        wordTray: [
+          { zh: '我会做', pinyin: 'wǒ huì zuò', en: 'I can make' },
+          { zh: '不会做', pinyin: 'bú huì zuò', en: 'cannot make' },
+          { zh: '面条儿', pinyin: 'miàntiáor', en: 'noodles' },
+          { zh: '饺子', pinyin: 'jiǎozi', en: 'dumplings' },
+        ],
+        branches: [
+          {
+            id: 'noodles-yes',
+            label: 'I can make noodles',
+            match: (n) => !n.includes('不') && n.includes('会') && n.includes('面条'),
+            praiseEn: 'Awesome! Natural use of 会 (huì) for a cooking skill.',
+          },
+          {
+            id: 'noodles-no',
+            label: 'I cannot make noodles',
+            match: (n) => n.includes('不会') && (n.includes('面条') || n.includes('做')),
+            praiseEn: 'Honest and natural! Negating 会 (huì) with 不 (bù) is spot on.',
+            partnerReaction: {
+              zh: '好！我会做饺子！',
+              pinyin: 'Hǎo! Wǒ huì zuò jiǎozi!',
+              en: 'Okay! I can make dumplings!',
+            },
+          },
+          {
+            id: 'other-dish',
+            label: 'I can make dumplings or dishes',
+            match: (n) => n.includes('会') && (n.includes('饺子') || n.includes('菜')),
+            praiseEn: 'Nice creative reply with another Lesson 5 food!',
+          },
+        ],
+        closeKeywords: [
+          {
+            words: ['面条'],
+            feedback: 'Add 我会做 (wǒ huì zuò) or 我不会做 (wǒ bú huì zuò) before 面条儿 (miàntiáor).',
+          },
+        ],
+        missingHint: 'Reply with 我会做面条儿 (wǒ huì zuò miàntiáor) or 我不会做面条儿 (wǒ bú huì zuò miàntiáor).',
+      },
+    },
+  },
+
+  // ---------------------------------------------------------------------------
+  // Applied L6 · Fix the Order! (Misunderstanding Repair)
+  // ---------------------------------------------------------------------------
+  'chat-l6-repair': {
+    scriptId: 'chat-l6-repair',
+    contactStatusEn: 'Dinner chat',
+    contactStatusZh: '晚饭聊天儿',
+    contactStatusPinyin: 'Wǎnfàn liáotiānr',
+    introEn: 'Chen Tianzhong got two details wrong: you do NOT want buns, and you are shopping tomorrow, not today!',
+    objectiveEn: 'Politely contrast buns vs rice, then clarify that you are going to the supermarket tomorrow for milk.',
+    example: { zh: '我不想吃包子，我想吃米饭。', pinyin: 'Wǒ bù xiǎng chī bāozi, wǒ xiǎng chī mǐfàn.', en: 'I don’t want buns; I want rice.' },
+    closingReaction: {
+      zh: '好的！明天我们去超市买牛奶！',
+      pinyin: 'Hǎo de! Míngtiān wǒmen qù chāoshì mǎi niúnǎi!',
+      en: 'Got it! Tomorrow we’ll go to the supermarket to buy milk!',
+    },
+    turns: {
+      'cl6a-2': {
+        goalEn: 'Correct him: say you do NOT want steamed buns — you want rice!',
+        hint1Zh: '不想吃 · 包子 · 想吃 · 米饭',
+        hint1Pinyin: 'bù xiǎng chī · bāozi · xiǎng chī · mǐfàn',
+        hint1NoteEn: 'Negate 想 (xiǎng) directly with 不 (bù): 不想吃 (bù xiǎng chī).',
+        hint2Pinyin: 'Wǒ bù xiǎng chī bāozi, wǒ xiǎng chī mǐfàn.',
+        hint2NoteEn: 'Pattern: 我不想吃包子 (bù xiǎng chī bāozi), 我想吃米饭 (xiǎng chī mǐfàn).',
+        wordTray: [
+          { zh: '不想吃', pinyin: 'bù xiǎng chī', en: 'don’t want to eat' },
+          { zh: '包子', pinyin: 'bāozi', en: 'buns' },
+          { zh: '我想吃', pinyin: 'wǒ xiǎng chī', en: 'I want to eat' },
+          { zh: '米饭', pinyin: 'mǐfàn', en: 'rice' },
+        ],
+        branches: [
+          {
+            id: 'rice-not-buns',
+            label: 'Not buns — rice!',
+            match: (n) => n.includes('不想') && n.includes('包子') && n.includes('米饭'),
+            praiseEn: 'Perfect repair! Great contrast with 不想 (bù xiǎng) and 想 (xiǎng).',
+          },
+          {
+            id: 'want-rice-only',
+            label: 'I want rice',
+            match: (n) => n.includes('米饭') && n.includes('想'),
+            praiseEn: 'Clear pick! Adding 不想吃包子 (bù xiǎng chī bāozi) repairs the mix-up even better.',
+          },
+        ],
+        closeKeywords: [
+          {
+            words: ['米饭'],
+            feedback: 'Nice! Add 我不想吃包子 (wǒ bù xiǎng chī bāozi) so he knows you don’t want buns.',
+          },
+          {
+            words: ['包子'],
+            feedback: 'Tell him what you DO want instead: 我想吃米饭 (wǒ xiǎng chī mǐfàn).',
+          },
+        ],
+        missingHint: 'Contrast both foods using 不想吃包子 (bù xiǎng chī bāozi) and 我想吃米饭 (wǒ xiǎng chī mǐfàn).',
+      },
+      'cl6a-4': {
+        goalEn: 'Fix the day: say you are going to the supermarket TOMORROW to buy milk.',
+        hint1Zh: '明天 · 超市 · 买 · 牛奶',
+        hint1Pinyin: 'míngtiān · chāoshì · mǎi · niúnǎi',
+        hint1NoteEn: 'Place 明天 (míngtiān, tomorrow) at the start before the verb.',
+        hint2Pinyin: 'Míngtiān wǒ qù chāoshì mǎi yìxiē niúnǎi.',
+        hint2NoteEn: 'Serial verb pattern: 明天 (míngtiān) + 去超市 (qù chāoshì) + 买牛奶 (mǎi niúnǎi).',
+        wordTray: [
+          { zh: '明天', pinyin: 'míngtiān', en: 'tomorrow' },
+          { zh: '我去', pinyin: 'wǒ qù', en: 'I go' },
+          { zh: '超市', pinyin: 'chāoshì', en: 'supermarket' },
+          { zh: '买', pinyin: 'mǎi', en: 'buy' },
+          { zh: '牛奶', pinyin: 'niúnǎi', en: 'milk' },
+        ],
+        branches: [
+          {
+            id: 'tomorrow-milk',
+            label: 'Tomorrow to the supermarket for milk',
+            match: (n) => n.includes('明天') && n.includes('超市') && n.includes('牛奶'),
+            praiseEn: 'Spot on! You repaired the date and kept the serial verb order!',
+          },
+          {
+            id: 'tomorrow-shop',
+            label: 'Tomorrow to the supermarket',
+            match: (n) => n.includes('明天') && n.includes('超市'),
+            praiseEn: 'Good date fix! Next time include 买牛奶 (mǎi niúnǎi).',
+          },
+        ],
+        closeKeywords: [
+          {
+            words: ['超市', '牛奶'],
+            feedback: 'Don’t forget to fix the day with 明天 (míngtiān, tomorrow)!',
+          },
+        ],
+        missingHint: 'Say 明天我去超市买一些牛奶 (míngtiān wǒ qù chāoshì mǎi yìxiē niúnǎi).',
+      },
+    },
+  },
+
+  // ---------------------------------------------------------------------------
+  // Applied L6 · Taxi & New Number (New Phone Number)
+  // ---------------------------------------------------------------------------
+  'chat-l6-taxi-phone': {
+    scriptId: 'chat-l6-taxi-phone',
+    contactStatusEn: 'Planning dinner',
+    contactStatusZh: '去西安饭店',
+    contactStatusPinyin: 'Qù Xī’ān Fàndiàn',
+    introEn: 'Li Wen needs to know how you are traveling to Xi’an Restaurant and asks for your new phone number (15210487731).',
+    objectiveEn: 'Suggest taking a taxi, then send your new number (remember 1 is read 幺 yāo!).',
+    example: { zh: '我们坐出租车去。', pinyin: 'Wǒmen zuò chūzūchē qù.', en: 'Let’s take a taxi.' },
+    closingReaction: {
+      zh: '好的！明天见！',
+      pinyin: 'Hǎo de! Míngtiān jiàn!',
+      en: 'Got it! See you tomorrow!',
+    },
+    turns: {
+      'cl6b-2': {
+        goalEn: 'Tell Li Wen how to get to Xi’an Restaurant (take a taxi).',
+        hint1Zh: '坐 · 出租车 · 去',
+        hint1Pinyin: 'zuò · chūzūchē · qù',
+        hint1NoteEn: 'Use 坐 (zuò, take transport), not 做 (zuò, cook)!',
+        hint2Pinyin: 'Wǒmen zuò chūzūchē qù.',
+        hint2NoteEn: 'Pattern: 我们 (wǒmen) + 坐出租车去 (zuò chūzūchē qù).',
+        wordTray: [
+          { zh: '我们', pinyin: 'wǒmen', en: 'we' },
+          { zh: '坐', pinyin: 'zuò', en: 'take / ride' },
+          { zh: '出租车', pinyin: 'chūzūchē', en: 'taxi' },
+          { zh: '去', pinyin: 'qù', en: 'go' },
+        ],
+        branches: [
+          {
+            id: 'taxi-ride',
+            label: 'Take a taxi',
+            match: (n) => n.includes('出租车') && (n.includes('坐') || n.includes('去')),
+            praiseEn: 'Nice! Serial verb order with 坐 (zuò) before 出租车 (chūzūchē).',
+          },
+        ],
+        closeKeywords: [
+          {
+            words: ['出租车'],
+            feedback: 'Add 坐 (zuò, ride) before 出租车 (chūzūchē) and 去 (qù) after.',
+          },
+          {
+            words: ['做'],
+            feedback: 'Watch the character: 坐 (zuò) means ride/take, while 做 (zuò) means make/cook!',
+          },
+        ],
+        missingHint: 'Reply with 我们坐出租车去 (wǒmen zuò chūzūchē qù).',
+      },
+      'cl6b-4': {
+        goalEn: 'Send your new mobile number: 15210487731.',
+        hint1Zh: '我的手机号是 15210487731',
+        hint1Pinyin: 'wǒ de shǒujī hào shì yāo wǔ èr yāo líng sì bā qī qī sān yāo',
+        hint1NoteEn: 'Read digit 1 aloud as 幺 (yāo) — type the digits directly!',
+        hint2Pinyin: 'Wǒ de shǒujī hào shì 15210487731.',
+        hint2NoteEn: 'Start with 我的手机号是 (wǒ de shǒujī hào shì) + 15210487731.',
+        isPhoneNumberTurn: true,
+        wordTray: [
+          { zh: '我的', pinyin: 'wǒ de', en: 'my' },
+          { zh: '手机号', pinyin: 'shǒujī hào', en: 'phone number' },
+          { zh: '是', pinyin: 'shì', en: 'is' },
+        ],
+        branches: [
+          {
+            id: 'new-phone-ok',
+            label: 'Number 15210487731',
+            match: (n) => n.includes('15210487731'),
+            praiseEn: 'Saved! Remember every digit 1 is spoken 幺 (yāo).',
+          },
+        ],
+        closeKeywords: [
+          {
+            words: ['1521'],
+            feedback: 'Good start — check all 11 digits: 15210487731.',
+          },
+        ],
+        missingHint: 'Type 我的手机号是 (wǒ de shǒujī hào shì) followed by 15210487731.',
+      },
+    },
+  },
+
+  // ---------------------------------------------------------------------------
+  // Integrated L5+L6 · Friends Group Dinner Plan (Multi-message inference!)
+  // ---------------------------------------------------------------------------
+  'chat-mix-group': {
+    scriptId: 'chat-mix-group',
+    contactStatusEn: 'Friends group chat · 3 members',
+    contactStatusZh: '朋友群聊',
+    contactStatusPinyin: 'Péngyou qúnliáo',
+    isGroupChat: true,
+    introEn: 'Combine both friends’ messages: Sunday everyone is off, and Li Wen cannot cook (我不会做饭). Pick the dinner spot and transport!',
+    objectiveEn: 'Suggest Xi’an Restaurant for dinner, then tell the group to take a taxi.',
+    example: { zh: '我们去西安饭店吃晚饭。', pinyin: 'Wǒmen qù Xī’ān Fàndiàn chī wǎnfàn.', en: 'Let’s go to Xi’an Restaurant for dinner.' },
+    closingReaction: {
+      zh: '好！星期日我们坐出租车去西安饭店！',
+      pinyin: 'Hǎo! Xīngqīrì wǒmen zuò chūzūchē qù Xī’ān Fàndiàn!',
+      en: 'Great! On Sunday we’ll take a taxi to Xi’an Restaurant!',
+    },
+    turns: {
+      'cmix-3': {
+        goalEn: 'Since Li Wen cannot cook, suggest eating dinner at Xi’an Restaurant.',
+        hint1Zh: '我们去 · 西安饭店 · 吃晚饭',
+        hint1Pinyin: 'wǒmen qù · Xī’ān Fàndiàn · chī wǎnfàn',
+        hint1NoteEn: 'Serial verb pattern: 去 (qù) + place + 吃晚饭 (chī wǎnfàn).',
+        hint2Pinyin: 'Wǒmen qù Xī’ān Fàndiàn chī wǎnfàn.',
+        hint2NoteEn: 'Combine 我们去 (wǒmen qù) + 西安饭店 (Xī’ān Fàndiàn) + 吃晚饭 (chī wǎnfàn).',
+        wordTray: [
+          { zh: '我们去', pinyin: 'wǒmen qù', en: 'let’s go to' },
+          { zh: '西安饭店', pinyin: 'Xī’ān Fàndiàn', en: 'Xi’an Restaurant' },
+          { zh: '吃晚饭', pinyin: 'chī wǎnfàn', en: 'eat dinner' },
+        ],
+        branches: [
+          {
+            id: 'group-xian-dinner',
+            label: 'Go to Xi’an Restaurant for dinner',
+            match: (n) => n.includes('西安饭店') && (n.includes('晚饭') || n.includes('吃')),
+            praiseEn: 'Awesome! You combined both messages into a great group plan.',
+          },
+          {
+            id: 'group-xian-only',
+            label: 'Go to Xi’an Restaurant',
+            match: (n) => n.includes('西安饭店'),
+            praiseEn: 'Great choice! Adding 吃晚饭 (chī wǎnfàn) makes it extra clear.',
+          },
+        ],
+        closeKeywords: [
+          {
+            words: ['晚饭', '吃'],
+            feedback: 'Add the restaurant name: 西安饭店 (Xī’ān Fàndiàn)!',
+          },
+        ],
+        missingHint: 'Suggest 我们去西安饭店吃晚饭 (wǒmen qù Xī’ān Fàndiàn chī wǎnfàn).',
+      },
+      'cmix-5': {
+        goalEn: 'Answer Wang Yixue: suggest taking a taxi.',
+        hint1Zh: '坐 · 出租车 · 去',
+        hint1Pinyin: 'zuò · chūzūchē · qù',
+        hint1NoteEn: 'Use 坐 (zuò, take) + 出租车 (chūzūchē, taxi) + 去 (qù, go).',
+        hint2Pinyin: 'Zuò chūzūchē qù!',
+        hint2NoteEn: 'Try 坐出租车去 (zuò chūzūchē qù)!',
+        wordTray: [
+          { zh: '坐', pinyin: 'zuò', en: 'take / ride' },
+          { zh: '出租车', pinyin: 'chūzūchē', en: 'taxi' },
+          { zh: '去', pinyin: 'qù', en: 'go' },
+        ],
+        branches: [
+          {
+            id: 'group-taxi',
+            label: 'Take a taxi',
+            match: (n) => n.includes('出租车') && (n.includes('坐') || n.includes('去')),
+            praiseEn: 'Plan locked! Great teamwork combining Lessons 5 and 6.',
+          },
+        ],
+        closeKeywords: [
+          {
+            words: ['出租车'],
+            feedback: 'Add 坐 (zuò) before and 去 (qù) after 出租车 (chūzūchē).',
+          },
+        ],
+        missingHint: 'Reply with 坐出租车去 (zuò chūzūchē qù).',
+      },
+    },
+  },
 };
 
 export function getChatScenarioMeta(scriptId: string): ChatScenarioMeta | undefined {

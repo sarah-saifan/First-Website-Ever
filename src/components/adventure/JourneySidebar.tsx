@@ -734,7 +734,7 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
               )}
 
               {/* ======================================================== */}
-              {/* CONTEXT D: TRAINING WORLD (7 Discoverable Locations) */}
+              {/* CONTEXT D: TRAINING WORLD (6 Discoverable Locations) */}
               {/* ======================================================== */}
               {activeView === 'training-world' && (
                 <div className="relative">
@@ -744,7 +744,7 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                         演练天地 · Training World
                       </span>
                       <div className="mt-0.5 flex items-center gap-2 text-[10px] font-bold">
-                        <span className="text-[#2E4A62]">7 Locations</span>
+                        <span className="text-[#2E4A62]">6 Locations</span>
                         <span className="text-[#8F2028]/40">·</span>
                         <span
                           className={`tabular-nums ${
@@ -774,7 +774,7 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                     </button>
                   </div>
 
-                  {/* Winding Trail Connecting All 7 Training World Destinations */}
+                  {/* Winding Trail Connecting All 6 Training World Destinations */}
                   <div className="relative pt-6 pl-1.5 pr-0.5">
                     <div
                       className="pointer-events-none absolute left-[28px] top-10 bottom-8 w-4 -translate-x-1/2"
@@ -913,7 +913,7 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                     </div>
 
                     <p className="mt-3 rounded-lg border border-dashed border-[#8F5B1F]/35 bg-[#FAF4E8]/80 px-2.5 py-2 text-[9px] leading-relaxed text-[#5C4426]">
-                      <strong>Note:</strong> Atelier tracks Listening &amp; Vocab scores only. Reading, Completion, Grammar &amp; Hanzi benches aren’t tracked yet.
+                      All 6 Training World stops and all 6 Atelier benches save your progress automatically.
                     </p>
                   </div>
                 </div>
@@ -991,7 +991,7 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                           Training World
                         </p>
                         <p className="text-[10px] text-[#29231F]/70 tabular-nums">
-                          {twSummary.completedSignatureCount}/6 Complete · + Atelier
+                          {twSummary.completedSignatureCount}/5 Games Complete · + Atelier
                         </p>
                       </div>
                     </button>
@@ -1003,7 +1003,7 @@ export const JourneySidebar: React.FC<JourneySidebarProps> = ({
                       }}
                       className="mt-2.5 inline-flex w-full items-center justify-between rounded-lg border border-[#2E4A62]/30 bg-[#2E4A62]/8 px-2.5 py-1.5 text-[10px] font-bold text-[#2E4A62] transition-colors hover:bg-[#2E4A62] hover:text-[#F1E5CC]"
                     >
-                      <span>View 7 Activities</span>
+                      <span>View 6 Activities</span>
                       <ChevronRight className="h-3.5 w-3.5" />
                     </button>
                   </div>

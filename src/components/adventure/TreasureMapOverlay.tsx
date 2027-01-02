@@ -398,7 +398,7 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
                         <line x1="14" y1="20" x2="50" y2="50" stroke="#F1E5CC" strokeWidth="3" />
                       </svg>
                       <span className="absolute -bottom-2 rounded-full bg-[#D5A34A] px-2 py-0.5 text-[10px] font-extrabold text-[#10201E] shadow whitespace-nowrap">
-                        7 Locations
+                        6 Locations
                       </span>
                     </div>
 
@@ -411,7 +411,7 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
                         Training World
                       </p>
                       <p className="text-[11px] font-semibold text-[#8F5B1F] tabular-nums">
-                        {twSummary.completedSignatureCount}/6 Complete · + Atelier
+                        {twSummary.completedSignatureCount}/5 Games Complete · + Atelier
                       </p>
                     </div>
                   </button>
@@ -425,7 +425,7 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
                       }}
                       className="rounded-lg bg-[#2E4A62] px-3.5 py-2 text-xs font-bold text-[#F1E5CC] transition-transform hover:scale-105 shadow"
                     >
-                      Explore 7 Stops
+                      Explore 6 Stops
                     </button>
                     <button
                       type="button"
@@ -820,9 +820,9 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
                   {/* Drifting clouds */}
                   <path d="M65 82 Q82 66 105 74 Q124 62 146 76 Q160 76 160 88 L65 88 Z" fill="#FFFFFF" opacity="0.65" />
                   <path d="M620 62 Q638 46 662 54 Q682 44 704 58 L704 68 L620 68 Z" fill="#FFFFFF" opacity="0.58" />
-                  {/* Winding dotted treasure trails linking all 7 stops */}
+                  {/* Winding dotted treasure trails linking all 6 stops */}
                   <path
-                    d="M 180 110 Q 340 60 500 90 T 820 120 Q 860 205 800 290 Q 750 365 670 410 Q 510 445 350 410 Q 220 370 200 280 Q 175 190 180 110"
+                    d="M 180 110 Q 340 60 500 90 T 820 110 Q 860 225 820 340 Q 660 400 500 380 Q 340 400 180 340 Q 140 225 180 110"
                     fill="none"
                     stroke="#8F2028"
                     strokeWidth="4"
@@ -830,17 +830,9 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
                     opacity="0.45"
                     strokeLinecap="round"
                   />
-                  {/* Cross-bridge shortcut from Time Traveler down toward center */}
+                  {/* Cross-bridge shortcut connecting top-center to bottom-center */}
                   <path
-                    d="M 500 90 Q 490 250 350 410"
-                    fill="none"
-                    stroke="#8F5B1F"
-                    strokeWidth="2.5"
-                    strokeDasharray="5 9"
-                    opacity="0.32"
-                  />
-                  <path
-                    d="M 500 90 Q 520 250 670 410"
+                    d="M 500 90 Q 485 235 500 380"
                     fill="none"
                     stroke="#8F5B1F"
                     strokeWidth="2.5"
@@ -849,7 +841,7 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
                   />
                 </svg>
 
-                {/* Seven Illustrated Landmark Stations */}
+                {/* Six Illustrated Landmark Stations */}
                 {TRAINING_JOURNEY_LOCATIONS.map((loc) => {
                   const progress = twSummary.byId[loc.id];
                   const isCurrent =
@@ -966,7 +958,7 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
 
               {/* Mobile Illustrated Card Grid */}
               <div className="grid grid-cols-2 gap-3 md:hidden">
-                {TRAINING_JOURNEY_LOCATIONS.map((loc, idx) => {
+                {TRAINING_JOURNEY_LOCATIONS.map((loc) => {
                   const progress = twSummary.byId[loc.id];
                   const isCurrent =
                     route === 'training-world' && activeTrainingActivity === loc.id;
@@ -983,8 +975,6 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
                         onClose();
                       }}
                       className={`relative flex flex-col items-center rounded-2xl border-2 p-3.5 text-center shadow-md transition-all ${
-                        idx === TRAINING_JOURNEY_LOCATIONS.length - 1 ? 'col-span-2' : ''
-                      } ${
                         isCurrent
                           ? 'border-[#8F2028] bg-white ring-2 ring-[#8F2028]/25'
                           : isCompleted
@@ -1052,7 +1042,7 @@ export const TreasureMapOverlay: React.FC<TreasureMapOverlayProps> = ({
                   </span>
                 </div>
                 <span className="text-[10px]">
-                  Atelier tracks Listening &amp; Vocab scores only; Reading, Completion, Grammar &amp; Hanzi benches aren’t persisted yet.
+                  All 6 Training World stops and all 6 Atelier benches save your progress.
                 </span>
               </div>
             </div>

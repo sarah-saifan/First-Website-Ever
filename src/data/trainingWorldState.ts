@@ -82,20 +82,8 @@ export const TRAINING_JOURNEY_LOCATIONS: TrainingJourneyLocation[] = [
     zoneLabel: 'Wood Workshop',
     accentBg: 'bg-[#6F4327]',
     accentText: 'text-[#6F4327]',
-    mapX: 20,
-    mapY: 56,
-  },
-  {
-    id: 'acting-studio',
-    zh: '对白剧场',
-    pinyin: 'Duìbái jùchǎng',
-    en: 'Dialogue Acting Studio',
-    shortLabel: 'Acting',
-    zoneLabel: 'Theatre Stage',
-    accentBg: 'bg-[#8F2028]',
-    accentText: 'text-[#8F2028]',
-    mapX: 80,
-    mapY: 58,
+    mapX: 18,
+    mapY: 68,
   },
   {
     id: 'phone-chat',
@@ -106,8 +94,8 @@ export const TRAINING_JOURNEY_LOCATIONS: TrainingJourneyLocation[] = [
     zoneLabel: 'Message Bridge',
     accentBg: 'bg-[#3B5249]',
     accentText: 'text-[#3B5249]',
-    mapX: 35,
-    mapY: 82,
+    mapX: 50,
+    mapY: 76,
   },
   {
     id: 'atelier',
@@ -118,8 +106,8 @@ export const TRAINING_JOURNEY_LOCATIONS: TrainingJourneyLocation[] = [
     zoneLabel: 'Learning Workshop',
     accentBg: 'bg-[#4E5E42]',
     accentText: 'text-[#3B5249]',
-    mapX: 67,
-    mapY: 82,
+    mapX: 82,
+    mapY: 68,
   },
 ];
 
@@ -150,19 +138,35 @@ export function loadTrainingWorldState(): TrainingWorldSaveState {
       ? (parsed.lastDifficulty as TrainingDifficulty)
       : 'standard';
 
+    const rawBestResults =
+      parsed.bestResults && typeof parsed.bestResults === 'object'
+        ? parsed.bestResults
+        : {};
+    const sanitizedBestResults: Partial<Record<string, TrainingBestResult>> = {};
+    for (const [key, val] of Object.entries(rawBestResults)) {
+      if (!key.startsWith('acting-studio:')) {
+        sanitizedBestResults[key] = val;
+      }
+    }
+
+    const rawSessions =
+      parsed.sessions && typeof parsed.sessions === 'object'
+        ? (parsed.sessions as Record<string, SavedActivitySession | undefined>)
+        : {};
+    const sanitizedSessions: TrainingWorldSaveState['sessions'] = {};
+    for (const [key, val] of Object.entries(rawSessions)) {
+      if (key !== 'acting-studio' && val) {
+        sanitizedSessions[key as TrainingActivityId] = val;
+      }
+    }
+
     return {
       version: 1,
       lastScope,
       lastDifficulty,
       includeOptionalExtras: Boolean(parsed.includeOptionalExtras),
-      bestResults:
-        parsed.bestResults && typeof parsed.bestResults === 'object'
-          ? parsed.bestResults
-          : {},
-      sessions:
-        parsed.sessions && typeof parsed.sessions === 'object'
-          ? parsed.sessions
-          : {},
+      bestResults: sanitizedBestResults,
+      sessions: sanitizedSessions,
     };
   } catch {
     return DEFAULT_TRAINING_WORLD_STATE;
@@ -287,12 +291,6 @@ function hasGenuineInProgressSession(
       );
     case 'mystery-box':
       return Boolean(p.started || (Array.isArray(p.openedIds) && p.openedIds.length > 0));
-    case 'acting-studio':
-      return Boolean(
-        p.stagePhase === 'cast' ||
-          p.stagePhase === 'stage' ||
-          (Array.isArray(p.practicedLineIds) && p.practicedLineIds.length > 0)
-      );
     case 'phone-chat':
       return Boolean(
         p.phase === 'chat' || (Array.isArray(p.messages) && p.messages.length > 0)
@@ -306,31 +304,66 @@ export function getTrainingActivityProgress(
   scores: GameScoresMap
 ): TrainingActivityProgress {
   if (locationId === 'atelier') {
-    const listeningDone =
-      (scores[LANTERN_SQUARE_SCORE_KEYS.lanternListening]?.maxScore ?? 0) > 0;
-    const vocabMatchDone =
-      (scores[LANTERN_SQUARE_SCORE_KEYS.marketMatch]?.maxScore ?? 0) > 0;
-    const vocabMemoryDone =
-      (scores[LANTERN_SQUARE_SCORE_KEYS.marketMemory]?.maxScore ?? 0) > 0;
-    const vocabDone = vocabMatchDone || vocabMemoryDone;
-    const trackedDone = (listeningDone ? 1 : 0) + (vocabDone ? 1 : 0);
-    const bestStars = Math.max(
-      scores[LANTERN_SQUARE_SCORE_KEYS.lanternListening]?.stars ?? 0,
+    const listeningStars = Math.max(
+      getActivityBestStars(twState.bestResults, 'listening'),
+      scores[LANTERN_SQUARE_SCORE_KEYS.lanternListening]?.stars ?? 0
+    );
+    const vocabStars = Math.max(
+      getActivityBestStars(twState.bestResults, 'vocab'),
       scores[LANTERN_SQUARE_SCORE_KEYS.marketMatch]?.stars ?? 0,
       scores[LANTERN_SQUARE_SCORE_KEYS.marketMemory]?.stars ?? 0
     );
+    const readingStars = getActivityBestStars(twState.bestResults, 'reading');
+    const clozeStars = getActivityBestStars(twState.bestResults, 'cloze');
+    const grammarStars = getActivityBestStars(twState.bestResults, 'grammar');
+    const hanziStars = getActivityBestStars(twState.bestResults, 'hanzi');
 
-    // Honest limitation: Reading, Completion, Grammar, and Hanzi benches do not yet
-    // persist completion state, so the Atelier is never falsely stamped "Completed".
+    const benchStars = [
+      vocabStars,
+      listeningStars,
+      readingStars,
+      clozeStars,
+      grammarStars,
+      hanziStars,
+    ];
+    const completedCount = benchStars.filter((s) => s > 0).length;
+    const bestStars = Math.max(0, ...benchStars);
+    const atelierSessionIds: TrainingActivityId[] = [
+      'vocab',
+      'listening',
+      'reading',
+      'cloze',
+      'grammar',
+      'hanzi',
+    ];
+    const hasActiveSession = atelierSessionIds.some((id) => Boolean(twState.sessions[id]));
+
+    if (completedCount === 6) {
+      return {
+        status: 'completed',
+        bestStars,
+        hasActiveSession,
+        meta: '6/6 benches completed',
+        trackingLimited: false,
+      };
+    }
+
+    if (completedCount > 0 || hasActiveSession) {
+      return {
+        status: 'in-progress',
+        bestStars,
+        hasActiveSession,
+        meta: `${completedCount}/6 benches completed`,
+        trackingLimited: false,
+      };
+    }
+
     return {
-      status: trackedDone > 0 ? 'in-progress' : 'not-started',
-      bestStars,
+      status: 'not-started',
+      bestStars: 0,
       hasActiveSession: false,
-      meta:
-        trackedDone === 0
-          ? '0/2 tracked · 4 untracked'
-          : `${trackedDone}/2 tracked · 4 untracked`,
-      trackingLimited: true,
+      meta: '6 playful benches',
+      trackingLimited: false,
     };
   }
 
@@ -392,7 +425,7 @@ export function getTrainingWorldSummary(
   return {
     byId,
     completedSignatureCount,
-    totalSignatureCount: 6,
+    totalSignatureCount: 5,
     inProgressCount,
     signatureStars,
   };

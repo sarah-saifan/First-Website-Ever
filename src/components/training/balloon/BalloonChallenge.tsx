@@ -824,9 +824,12 @@ export const BalloonChallenge: React.FC<BalloonChallengeProps> = ({
                             Find the balloon for:
                           </span>
                           <span className="font-serif text-lg font-bold text-[#C84B31] md:text-xl">
-                            {activeItem.promptEn
-                              .replace(/^Choose the Chinese word for\s*/i, '')
-                              .replace(/:$/, '')}
+                            <AnnotatedProse
+                              text={activeItem.promptEn
+                                .replace(/^Choose the Chinese word for\s*/i, '')
+                                .replace(/:$/, '')}
+                              tone="dark"
+                            />
                           </span>
                         </div>
                       ) : activeItem.kind === 'pinyin-match' ? (
@@ -854,7 +857,7 @@ export const BalloonChallenge: React.FC<BalloonChallengeProps> = ({
                       ) : (
                         <div className="space-y-2">
                           <p className="text-sm font-semibold text-[#29231F]">
-                            {activeItem.promptEn}
+                            <AnnotatedProse text={activeItem.promptEn} tone="dark" />
                           </p>
                           {activeItem.promptZh && (
                             <div className="inline-flex flex-wrap items-center gap-3 rounded-2xl border-l-4 border-[#C84B31] bg-white px-4 py-2.5 shadow-sm">

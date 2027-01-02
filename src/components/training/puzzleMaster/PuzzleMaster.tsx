@@ -1,40 +1,51 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   ArrowRight,
+  Check,
+  Eye,
   HelpCircle,
-  Lock,
   Play,
   RotateCcw,
-  Shuffle,
+  Sparkles,
   Volume2,
 } from 'lucide-react';
-import { shuffle } from '../../../data/dynamicExercises';
-import { TRAINING_WORLD_ASSETS } from '../../../data/trainingWorldAssets';
+import puzzleWorkshopHero from '../../../assets/images/puzzle_workshop_hero_1798844632505.jpg';
 import { generatePuzzleMasterSet } from '../../../data/trainingWorldContent';
 import {
   PuzzleChunk,
   PuzzleMasterItem,
   ReviewRecord,
   SavedActivitySession,
-  SyntaxRole,
   TrainingDifficulty,
   TrainingScope,
 } from '../../../data/trainingWorldTypes';
-import { playChime, speakMandarin, stopSpeech } from '../../../utils/audio';
+import { playChime, speakMandarin, speakSequence, stopSpeech } from '../../../utils/audio';
+import { AnnotatedProse } from '../../AnnotatedProse';
 import { ChineseText } from '../../ChineseText';
-import { SourceBadge } from '../../SourceBadge';
+import { TravelerMascot } from '../../adventure/TravelerMascot';
 import { TrainingSessionSummary } from '../shared/TrainingSessionSummary';
 import { TrainingShellHeader } from '../shared/TrainingShellHeader';
+import { DialogueSequenceStage } from './DialogueSequenceStage';
+import { SentencePuzzleStages } from './SentencePuzzleStages';
+import {
+  getPuzzleMode,
+  makeInitialSlots,
+  makeScrambledMovableIds,
+  PUZZLE_MODE_META,
+  PUZZLE_TYPE_PREVIEWS,
+} from './puzzleMasterConfig';
 
 interface PuzzleMasterPayload {
   puzzles: PuzzleMasterItem[];
   idx: number;
   orderIds: string[];
+  placedSlots?: (string | null)[];
+  trayOrder?: string[];
   started: boolean;
   score: number;
   hintsUsed: number;
   review: ReviewRecord[];
+  done?: boolean;
 }
 
 interface PuzzleMasterProps {
@@ -48,38 +59,7 @@ interface PuzzleMasterProps {
   onNextDifficulty: (next: TrainingDifficulty) => void;
 }
 
-const ROLE_COLORS: Record<SyntaxRole, string> = {
-  time: 'border-b-[#B96842]',
-  subject: 'border-b-[#182D2B]',
-  modal: 'border-b-[#D5A34A]',
-  verb: 'border-b-[#8F2028]',
-  place: 'border-b-[#2B5A52]',
-  object: 'border-b-[#5E2F35]',
-  adj: 'border-b-[#9E6E24]',
-  particle: 'border-b-[#6C6A61]',
-};
-
-function makeInitialOrder(puzzle: PuzzleMasterItem): string[] {
-  const locked = new Map<number, string>();
-  const movable: string[] = [];
-  puzzle.correctOrder.forEach((id, idx) => {
-    const chunk = puzzle.chunks.find((c) => c.id === id);
-    if (chunk?.isLocked) locked.set(idx, id);
-    else movable.push(id);
-  });
-
-  let shuffled = shuffle(movable);
-  // Guarantee non-trivial starting order whenever 2+ movable chunks exist
-  if (movable.length >= 2 && shuffled.every((v, i) => v === movable[i])) {
-    shuffled = [...movable.slice(1), movable[0]];
-  }
-
-  let mPtr = 0;
-  return puzzle.correctOrder.map((_, idx) => {
-    if (locked.has(idx)) return locked.get(idx)!;
-    return shuffled[mPtr++];
-  });
-}
+const MAX_ATTEMPTS = 2;
 
 export const PuzzleMaster: React.FC<PuzzleMasterProps> = ({
   scope,
@@ -91,70 +71,130 @@ export const PuzzleMaster: React.FC<PuzzleMasterProps> = ({
   onBackToHub,
   onNextDifficulty,
 }) => {
-  const canRestore =
+  const canRestore = Boolean(
     savedSession &&
-    savedSession.scope === scope &&
-    savedSession.difficulty === difficulty &&
-    savedSession.payload.puzzles.length > 0;
+      savedSession.scope === scope &&
+      savedSession.difficulty === difficulty &&
+      savedSession.payload.puzzles.length > 0
+  );
 
   const [puzzles, setPuzzles] = useState<PuzzleMasterItem[]>(() =>
-    canRestore ? savedSession.payload.puzzles : generatePuzzleMasterSet(scope, difficulty)
+    canRestore ? savedSession!.payload.puzzles : generatePuzzleMasterSet(scope, difficulty)
   );
-  const [idx, setIdx] = useState<number>(() => (canRestore ? savedSession.payload.idx : 0));
-  const [orderIds, setOrderIds] = useState<string[]>(() =>
-    canRestore
-      ? savedSession.payload.orderIds
-      : puzzles[0]
-      ? makeInitialOrder(puzzles[0])
-      : []
+  const [idx, setIdx] = useState<number>(() =>
+    canRestore ? Math.min(savedSession!.payload.idx, savedSession!.payload.puzzles.length - 1) : 0
   );
+
+  const initialPuzzle = puzzles[idx];
+
+  const [slots, setSlots] = useState<(string | null)[]>(() => {
+    if (!initialPuzzle) return [];
+    if (canRestore) {
+      const savedSlots = savedSession!.payload.placedSlots;
+      if (savedSlots && savedSlots.length === initialPuzzle.correctOrder.length) {
+        return savedSlots;
+      }
+      if (
+        savedSession!.payload.started &&
+        savedSession!.payload.orderIds.length === initialPuzzle.correctOrder.length
+      ) {
+        return savedSession!.payload.orderIds;
+      }
+    }
+    return makeInitialSlots(initialPuzzle);
+  });
+
+  const [trayOrder, setTrayOrder] = useState<string[]>(() => {
+    if (!initialPuzzle) return [];
+    if (canRestore && savedSession!.payload.trayOrder?.length) {
+      return savedSession!.payload.trayOrder;
+    }
+    return makeScrambledMovableIds(initialPuzzle);
+  });
+
   const [started, setStarted] = useState<boolean>(() =>
-    canRestore ? savedSession.payload.started : false
+    canRestore ? savedSession!.payload.started : false
   );
-  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [attempts, setAttempts] = useState<number>(0);
+  const [attemptFeedback, setAttemptFeedback] = useState<{
+    matched: number;
+    total: number;
+  } | null>(null);
   const [checked, setChecked] = useState<null | 'correct' | 'wrong'>(null);
+  const [lastEarned, setLastEarned] = useState<number | null>(null);
   const [showHint, setShowHint] = useState(false);
-  const [score, setScore] = useState<number>(() => (canRestore ? savedSession.payload.score : 0));
+  const [score, setScore] = useState<number>(() => (canRestore ? savedSession!.payload.score : 0));
   const [hintsUsed, setHintsUsed] = useState<number>(() =>
-    canRestore ? savedSession.payload.hintsUsed : 0
+    canRestore ? savedSession!.payload.hintsUsed : 0
   );
   const [review, setReview] = useState<ReviewRecord[]>(() =>
-    canRestore ? savedSession.payload.review : []
+    canRestore ? savedSession!.payload.review : []
   );
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<boolean>(() =>
+    canRestore ? Boolean(savedSession!.payload.done) : false
+  );
+  const [heroImgFailed, setHeroImgFailed] = useState(false);
+
+  const completedRef = useRef<boolean>(Boolean(canRestore && savedSession?.payload.done));
 
   const puzzle = puzzles[idx];
   const maxScore = puzzles.length * 10;
+  const mode = puzzle ? getPuzzleMode(puzzle) : 'sentence-build';
+  const modeMeta = PUZZLE_MODE_META[mode];
+
+  // Keep orderIds synced for backward-compatible saved payloads
+  const compatOrderIds = puzzle
+    ? slots.map((id, i) => id ?? puzzle.correctOrder[i])
+    : [];
 
   useEffect(() => {
-    if (done) return;
-    onSaveSession(`Rail ${Math.min(idx + 1, puzzles.length)}/${puzzles.length}`, {
+    if (!puzzle) return;
+    const label = done
+      ? `Completed ${puzzles.length}/${puzzles.length}`
+      : `Puzzle ${Math.min(idx + 1, puzzles.length)}/${puzzles.length}`;
+    onSaveSession(label, {
       puzzles,
       idx,
-      orderIds,
+      orderIds: compatOrderIds,
+      placedSlots: slots,
+      trayOrder,
       started,
       score,
       hintsUsed,
       review,
+      done,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [puzzles, idx, orderIds, started, score, hintsUsed, review, done]);
+  }, [puzzles, idx, slots, trayOrder, started, score, hintsUsed, review, done]);
 
   useEffect(() => () => stopSpeech(), []);
 
-  const chunkById = (id: string): PuzzleChunk | undefined =>
-    puzzle?.chunks.find((c) => c.id === id);
+  const chunkById = (id: string | null | undefined): PuzzleChunk | undefined =>
+    id ? puzzle?.chunks.find((c) => c.id === id) : undefined;
+
+  const initPuzzleState = (targetPuzzle: PuzzleMasterItem) => {
+    setSlots(makeInitialSlots(targetPuzzle));
+    setTrayOrder(makeScrambledMovableIds(targetPuzzle));
+    setAttempts(0);
+    setAttemptFeedback(null);
+    setChecked(null);
+    setLastEarned(null);
+    setShowHint(false);
+  };
 
   const handleFreshRun = () => {
     stopSpeech();
     playChime('select', muted);
     const next = generatePuzzleMasterSet(scope, difficulty);
+    completedRef.current = false;
     setPuzzles(next);
     setIdx(0);
-    setOrderIds(next[0] ? makeInitialOrder(next[0]) : []);
-    setSelectedIdx(null);
-    setChecked(null);
-    setShowHint(false);
+    if (next[0]) {
+      initPuzzleState(next[0]);
+    } else {
+      setSlots([]);
+      setTrayOrder([]);
+    }
     setScore(0);
     setHintsUsed(0);
     setReview([]);
@@ -162,76 +202,31 @@ export const PuzzleMaster: React.FC<PuzzleMasterProps> = ({
     setStarted(true);
   };
 
-  const swapPositions = (a: number, b: number) => {
-    if (checked !== null || a === b || a < 0 || b < 0 || a >= orderIds.length || b >= orderIds.length) {
-      return;
-    }
-    const ca = chunkById(orderIds[a]);
-    const cb = chunkById(orderIds[b]);
-    if (ca?.isLocked || cb?.isLocked) return;
-
-    playChime('select', muted);
-    setOrderIds((prev) => {
-      const next = [...prev];
-      [next[a], next[b]] = [next[b], next[a]];
-      return next;
-    });
-    setSelectedIdx(null);
-  };
-
-  const handleBlockClick = (pos: number) => {
-    if (checked !== null) return;
-    const chunk = chunkById(orderIds[pos]);
-    if (chunk?.isLocked) return;
-    if (chunk) speakMandarin(chunk.zh, muted);
-
-    if (selectedIdx === null) {
-      setSelectedIdx(pos);
-    } else if (selectedIdx === pos) {
-      setSelectedIdx(null);
-    } else {
-      swapPositions(selectedIdx, pos);
-    }
-  };
-
-  const moveRelative = (pos: number, dir: -1 | 1) => {
-    let target = pos + dir;
-    while (target >= 0 && target < orderIds.length && chunkById(orderIds[target])?.isLocked) {
-      target += dir;
-    }
-    if (target >= 0 && target < orderIds.length) {
-      swapPositions(pos, target);
-    }
-  };
-
-  const handleShuffleMovable = () => {
+  const handleResetPuzzle = () => {
     if (!puzzle || checked !== null) return;
     playChime('select', muted);
-    setOrderIds(makeInitialOrder(puzzle));
-    setSelectedIdx(null);
+    setSlots(makeInitialSlots(puzzle));
+    setTrayOrder(makeScrambledMovableIds(puzzle));
+    setAttemptFeedback(null);
   };
 
-  const handleCheck = () => {
-    if (!puzzle || checked !== null) return;
-    const isCorrect = orderIds.every((id, i) => id === puzzle.correctOrder[i]);
-    const userZh = `${orderIds.map((id) => chunkById(id)?.zh ?? '').join('')}${puzzle.endingPunctuation}`;
-    const userPy = orderIds.map((id) => chunkById(id)?.pinyin ?? '').join(' ');
+  const allSlotsFilled = Boolean(
+    puzzle && slots.length === puzzle.correctOrder.length && slots.every(Boolean)
+  );
 
-    setChecked(isCorrect ? 'correct' : 'wrong');
-    setSelectedIdx(null);
-    if (isCorrect) {
-      playChime('correct', muted);
-      speakMandarin(puzzle.answerZh, muted);
-      setScore((s) => s + (showHint ? 7 : 10));
-    } else {
-      playChime('wrong', muted);
-    }
+  const recordOutcome = (isCorrect: boolean, currentSlots: (string | null)[]) => {
+    if (!puzzle) return;
+    const userZh =
+      mode === 'dialogue-order'
+        ? currentSlots.map((id) => chunkById(id)?.zh ?? '').join(' ')
+        : `${currentSlots.map((id) => chunkById(id)?.zh ?? '').join('')}${puzzle.endingPunctuation}`;
+    const userPy = currentSlots.map((id) => chunkById(id)?.pinyin ?? '').join(' ');
 
     setReview((prev) => [
       ...prev.filter((r) => r.id !== puzzle.id),
       {
         id: puzzle.id,
-        label: puzzle.isCompoundFusion ? 'Compound Fusion Rail' : 'Syntax Woodblock Rail',
+        label: puzzle.puzzleKindLabel ?? modeMeta.badgeLabel,
         promptEn: puzzle.english,
         yourAnswerZh: userZh,
         yourAnswerPinyin: userPy,
@@ -246,33 +241,93 @@ export const PuzzleMaster: React.FC<PuzzleMasterProps> = ({
     ]);
   };
 
+  const playCanonicalAudio = () => {
+    if (!puzzle) return;
+    if (mode === 'dialogue-order') {
+      const lines = puzzle.correctOrder
+        .map((cid) => chunkById(cid)?.zh ?? '')
+        .filter(Boolean);
+      speakSequence(lines, muted, () => {});
+    } else {
+      speakMandarin(puzzle.answerZh, muted);
+    }
+  };
+
+  const handleCheck = () => {
+    if (!puzzle || checked !== null || !allSlotsFilled) return;
+
+    const matched = slots.filter((id, i) => id === puzzle.correctOrder[i]).length;
+    const isCorrect = matched === puzzle.correctOrder.length;
+
+    if (isCorrect) {
+      const earned = showHint || attempts > 0 ? 7 : 10;
+      setChecked('correct');
+      setAttemptFeedback(null);
+      setLastEarned(earned);
+      setScore((s) => s + earned);
+      playChime('correct', muted);
+      playCanonicalAudio();
+      recordOutcome(true, slots);
+      return;
+    }
+
+    if (attempts + 1 < MAX_ATTEMPTS) {
+      playChime('wrong', muted);
+      setAttempts((a) => a + 1);
+      setAttemptFeedback({ matched, total: puzzle.correctOrder.length });
+      setShowHint(true);
+      return;
+    }
+
+    setChecked('wrong');
+    setAttemptFeedback(null);
+    setLastEarned(0);
+    playChime('wrong', muted);
+    recordOutcome(false, slots);
+  };
+
+  const handleRevealAfterRetry = () => {
+    if (!puzzle || checked !== null) return;
+    stopSpeech();
+    setChecked('wrong');
+    setAttemptFeedback(null);
+    setLastEarned(0);
+    playChime('wrong', muted);
+    recordOutcome(false, slots);
+  };
+
   const handleNext = () => {
     stopSpeech();
     if (idx < puzzles.length - 1) {
       const nextIdx = idx + 1;
       setIdx(nextIdx);
-      setOrderIds(makeInitialOrder(puzzles[nextIdx]));
-      setSelectedIdx(null);
-      setChecked(null);
-      setShowHint(false);
+      initPuzzleState(puzzles[nextIdx]);
     } else {
       playChime('seal', muted);
       setDone(true);
-      onComplete(score, maxScore);
+      if (!completedRef.current) {
+        completedRef.current = true;
+        onComplete(score, maxScore);
+      }
     }
   };
 
-  const stars = score / Math.max(1, maxScore) >= 0.85 ? 3 : score / Math.max(1, maxScore) >= 0.6 ? 2 : 1;
+  const stars =
+    score / Math.max(1, maxScore) >= 0.85
+      ? 3
+      : score / Math.max(1, maxScore) >= 0.6
+      ? 2
+      : 1;
 
   return (
-    <div className="overflow-hidden border border-[#D5A34A]/55 bg-[#10201E] shadow-2xl">
+    <div className="overflow-hidden rounded-2xl border border-[#D5A34A]/55 bg-[#F8EDD6] shadow-2xl">
       <TrainingShellHeader
         zh="拼词大师"
         pinyin="Pīncí dàshī"
         en="Chinese Puzzle Master"
         scope={scope}
         difficulty={difficulty}
-        progressText={`Woodblock ${Math.min(idx + 1, puzzles.length)}/${puzzles.length}`}
+        progressText={`Puzzle ${Math.min(idx + 1, puzzles.length)}/${puzzles.length}`}
         onBackToHub={() => {
           stopSpeech();
           onBackToHub();
@@ -280,19 +335,22 @@ export const PuzzleMaster: React.FC<PuzzleMasterProps> = ({
         onReset={handleFreshRun}
       />
 
-      <div className="relative overflow-hidden">
-        <img
-          src={TRAINING_WORLD_ASSETS.puzzleWorkshop}
-          alt="Warm amber-lit traditional Chinese woodcarver and calligraphy workshop"
-          referrerPolicy="no-referrer"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-48"
-        />
+      <div className="relative overflow-hidden bg-gradient-to-b from-[#FAF0DC] via-[#F4E3C2] to-[#EDD4A8]">
+        {!heroImgFailed && (
+          <img
+            src={puzzleWorkshopHero}
+            alt="Sunlit traditional Chinese wooden puzzle workshop"
+            referrerPolicy="no-referrer"
+            onError={() => setHeroImgFailed(true)}
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-22"
+          />
+        )}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              'linear-gradient(180deg, rgba(28,19,12,0.72) 0%, rgba(16,32,30,0.52) 55%, rgba(16,32,30,0.92) 100%)',
+              'linear-gradient(180deg, rgba(252,245,230,0.72) 0%, rgba(247,232,202,0.82) 100%)',
           }}
         />
 
@@ -300,14 +358,17 @@ export const PuzzleMaster: React.FC<PuzzleMasterProps> = ({
           {done ? (
             <div className="p-5 md:p-8">
               <TrainingSessionSummary
-                titleZh="语序精妙，大师风范！"
-                titlePinyin="Yǔxù jīngmiào, dàshī fēngfàn!"
-                titleEn="All Woodblock Rails Reconstructed"
+                titleZh="太棒了！"
+                titlePinyin="Tài bàng le!"
+                titleEn="All Puzzles Complete!"
                 score={score}
                 maxScore={maxScore}
                 stars={stars}
                 stats={[
-                  { label: 'Rails Solved', value: `${review.filter((r) => r.correct).length}/${puzzles.length}` },
+                  {
+                    label: 'Solved',
+                    value: `${review.filter((r) => r.correct).length}/${puzzles.length}`,
+                  },
                   { label: 'Hints Used', value: `${hintsUsed}` },
                 ]}
                 reviewItems={review}
@@ -319,260 +380,286 @@ export const PuzzleMaster: React.FC<PuzzleMasterProps> = ({
               />
             </div>
           ) : !started ? (
-            <div className="mx-auto max-w-3xl space-y-6 px-6 py-12">
-              <div className="silk-surface imperial-shadow space-y-4 border border-[#D5A34A]/75 p-7">
-                <p className="text-xs font-semibold text-[#8F2028]">
-                  Timber Workshop · Swap-in-Place Carved Rail
-                </p>
-                <p className="text-sm leading-relaxed text-[#29231F]/88">
-                  All carved Chinese woodblocks begin mounted directly on the rosewood rail. Tap two blocks to swap them in place, or nudge any piece left and right around brass-pinned anchor blocks. On Challenge tier, split compound words test both character pairing and sentence structure. Switch to Classic Builder anytime in the toolbar above.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playChime('enter', muted);
-                    setStarted(true);
-                  }}
-                  className="inline-flex min-h-[44px] items-center gap-2 bg-[#8F2028] px-6 py-3 text-xs font-semibold tracking-[0.12em] text-[#F1E5CC] transition-colors hover:bg-[#A92831]"
-                >
-                  <Play className="h-3.5 w-3.5 fill-current text-[#E5C17B]" />
-                  <span>Open the Workbench</span>
-                </button>
+            /* Friendly, Uncluttered Workshop Welcome */
+            <div className="mx-auto max-w-3xl px-5 py-8 md:px-8 md:py-12">
+              <div className="rounded-3xl border-2 border-[#E7C988] bg-[#FFFDF8]/96 p-6 text-center shadow-xl md:p-8">
+                <div className="mx-auto flex max-w-lg flex-col items-center gap-3">
+                  <TravelerMascot size="lg" animated showBubble={false} />
+                  <ChineseText
+                    zh="拼词工坊"
+                    pinyin="Pīncí Gōngfāng"
+                    en="Chinese Puzzle Workshop"
+                    size="xl"
+                    tone="dark"
+                    align="center"
+                  />
+                  <p className="text-sm leading-relaxed text-[#4F4337]">
+                    Help Panda put Chinese words, chats, and characters back in order!
+                  </p>
+                </div>
+
+                {/* Simple 4-card visual preview */}
+                <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {PUZZLE_TYPE_PREVIEWS.map((card) => (
+                    <div
+                      key={card.mode}
+                      className={`flex flex-col items-center rounded-2xl border-2 p-3.5 text-center ${card.chipClass}`}
+                    >
+                      <span className="text-xs font-extrabold tracking-wide text-[#5C3D11] uppercase">
+                        {card.title}
+                      </span>
+                      <div className="my-2 rounded-xl bg-white/90 px-2.5 py-1.5 shadow-2xs">
+                        <ChineseText
+                          zh={card.sampleZh}
+                          pinyin={card.samplePinyin}
+                          size="xs"
+                          tone="dark"
+                          align="center"
+                        />
+                      </div>
+                      <p className="text-[11px] leading-snug text-[#4F4337]">{card.summary}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-7">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playChime('enter', muted);
+                      setStarted(true);
+                    }}
+                    className="inline-flex min-h-[52px] items-center gap-2.5 rounded-2xl bg-[#C93B3B] px-8 py-3.5 text-sm font-bold tracking-wide text-white shadow-lg transition-all hover:-translate-y-0.5 hover:bg-[#AD2B2B]"
+                  >
+                    <Play className="h-4 w-4 fill-current" />
+                    <span>Start Puzzle</span>
+                  </button>
+                </div>
               </div>
             </div>
           ) : (
             puzzle && (
-              <div className="space-y-6 p-5 md:p-8">
-                {/* Target Meaning Plaque */}
-                <div className="silk-surface imperial-shadow flex flex-wrap items-center justify-between gap-4 border border-[#D5A34A]/70 p-5">
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-semibold text-[#8F2028]">
-                        {puzzle.isCompoundFusion ? 'Compound Fusion + Order' : 'Carved Woodblock Rail'}
-                      </span>
-                      <SourceBadge kind={puzzle.source} tone="dark" />
+              <div className="mx-auto max-w-4xl space-y-4 p-4 md:p-7">
+                {/* Clean Progress + Score Pill Bar */}
+                <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#E5C98E] bg-white/88 px-4 py-2.5 shadow-xs">
+                  <div className="flex flex-1 items-center gap-3">
+                    <span className="text-xs font-bold text-[#7A5D36] tabular-nums">
+                      {idx + 1} / {puzzles.length}
+                    </span>
+                    <div className="h-2.5 flex-1 max-w-[200px] overflow-hidden rounded-full bg-[#EFE2C6]">
+                      <div
+                        className="h-full rounded-full bg-[#34A853] transition-all duration-300"
+                        style={{
+                          width: `${((idx + (checked ? 1 : 0)) / puzzles.length) * 100}%`,
+                        }}
+                      />
                     </div>
-                    <p className="font-display text-lg font-semibold text-[#29231F] md:text-2xl">
-                      “{puzzle.english}”
-                    </p>
-                    {difficulty === 'easy' && (
-                      <p className="text-xs font-medium text-[#8F5B1F]">
-                        Pattern Guide: {puzzle.structureLabel}
-                      </p>
-                    )}
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={handleShuffleMovable}
-                    disabled={checked !== null}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 border border-[#29231F]/25 bg-white/90 px-3.5 py-2 text-xs font-semibold text-[#29231F] hover:border-[#8F2028] disabled:opacity-40"
-                  >
-                    <Shuffle className="h-3.5 w-3.5" />
-                    <span>Reshuffle</span>
-                  </button>
+                  <span className="rounded-full bg-[#FFF3D6] px-3 py-1 text-xs font-extrabold text-[#9A5B13] tabular-nums">
+                    Score: {score}
+                  </span>
                 </div>
 
-                {/* Carved Rosewood Workbench Rail */}
-                <div className="space-y-4 border border-[#D5A34A]/60 bg-[#231710]/92 p-5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.65),0_16px_36px_rgba(0,0,0,0.5)] backdrop-blur-sm md:p-7">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#E5C17B]/90">
-                    <span>
-                      {selectedIdx !== null
-                        ? 'Now tap another unlocked woodblock to swap positions'
-                        : 'Tap two woodblocks to swap in place, or nudge left and right'}
-                    </span>
-                    <span className="tabular-nums">Score: {score} / {maxScore}</span>
+                {/* Simple Mission Card with Panda Guide */}
+                <div className="flex items-center justify-between gap-4 rounded-3xl border-2 border-[#E7C988] bg-[#FFFDF8]/96 p-4 shadow-md md:p-5">
+                  <div className="flex items-center gap-3.5">
+                    <div className="hidden shrink-0 sm:block">
+                      <TravelerMascot
+                        size="sm"
+                        animated={checked === 'correct'}
+                        showBubble={false}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${modeMeta.badgeStyle}`}
+                        >
+                          {modeMeta.badgeLabel}
+                        </span>
+                        <span className="text-xs font-bold text-[#6E5432]">
+                          {modeMeta.instructionEn}
+                        </span>
+                      </div>
+                      <p className="font-display text-lg font-bold text-[#29231F] md:text-2xl">
+                        “{puzzle.english}”
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="relative flex flex-wrap items-stretch justify-center gap-3 py-4">
-                    {/* Horizontal Brass Alignment Rod behind blocks */}
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-4 top-1/2 h-1 -translate-y-1/2 bg-gradient-to-r from-transparent via-[#D5A34A]/45 to-transparent"
-                    />
+                  {checked === null && (
+                    <button
+                      type="button"
+                      onClick={handleResetPuzzle}
+                      aria-label="Reset puzzle pieces"
+                      title="Reset pieces"
+                      className="shrink-0 rounded-xl border border-[#E3C68A] bg-white p-2.5 text-[#7A5D36] transition-colors hover:border-[#C93B3B] hover:text-[#C93B3B]"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
 
-                    {orderIds.map((id, pos) => {
-                      const chunk = chunkById(id);
-                      if (!chunk) return null;
-                      const isLocked = Boolean(chunk.isLocked);
-                      const isSelected = selectedIdx === pos;
-                      const roleBar =
-                        difficulty !== 'challenge' ? ROLE_COLORS[chunk.role] : 'border-b-[#D5A34A]/70';
-                      const rightSpot = checked !== null && puzzle.correctOrder[pos] === id;
+                {/* Main Puzzle Stage */}
+                {mode === 'dialogue-order' ? (
+                  <DialogueSequenceStage
+                    puzzle={puzzle}
+                    difficulty={difficulty}
+                    slots={slots}
+                    trayOrder={trayOrder}
+                    muted={muted}
+                    isSolvedOrLocked={checked !== null}
+                    showAttemptFeedback={attemptFeedback !== null && checked === null}
+                    onUpdateSlots={setSlots}
+                  />
+                ) : (
+                  <SentencePuzzleStages
+                    puzzle={puzzle}
+                    mode={mode}
+                    difficulty={difficulty}
+                    slots={slots}
+                    trayOrder={trayOrder}
+                    muted={muted}
+                    isSolvedOrLocked={checked !== null}
+                    showAttemptFeedback={attemptFeedback !== null && checked === null}
+                    onUpdateSlots={setSlots}
+                  />
+                )}
 
-                      return (
-                        <div
-                          key={`${id}-${pos}`}
-                          className={`relative z-10 flex min-w-[104px] flex-col items-center justify-between border border-b-[5px] transition-all duration-200 ${
-                            isLocked
-                              ? 'woodblock-tile-locked border-[#D5A34A] text-[#F1E5CC]'
-                              : checked !== null
-                              ? rightSpot
-                                ? 'border-[#9AD0C2] bg-[#182D2B] text-[#F1E5CC]'
-                                : 'border-[#A92831] bg-[#8F2028]/92 text-[#F1E5CC]'
-                              : isSelected
-                              ? `-translate-y-2 border-[#E5C17B] bg-[#FFF4DC] text-[#29231F] ring-2 ring-[#E5C17B]/80 ${roleBar}`
-                              : `woodblock-tile border-[#B9924D]/80 text-[#29231F] hover:-translate-y-1 ${roleBar}`
-                          }`}
+                {/* Gentle Retry Feedback & Optional Hint (only when needed) */}
+                {checked === null && attemptFeedback && (
+                  <div className="flex items-center gap-3 rounded-2xl border-2 border-[#E09132] bg-[#FFF4E0] px-4 py-3 text-sm font-bold text-[#8A4409] shadow-xs">
+                    <TravelerMascot size="xs" animated={false} showBubble={false} />
+                    <span>
+                      Almost there! {attemptFeedback.matched} of {attemptFeedback.total} right — one more try!
+                    </span>
+                  </div>
+                )}
+
+                {checked === null && showHint && (
+                  <div className="flex items-start gap-2.5 rounded-2xl border border-[#86CBB0] bg-[#EAF7F1] px-4 py-3 text-xs text-[#14533C]">
+                    <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#1F8A70]" />
+                    <div>
+                      <span className="font-bold">Hint: </span>
+                      <AnnotatedProse text={puzzle.hint} tone="dark" />
+                    </div>
+                  </div>
+                )}
+
+                {/* Clear Single Action Footer */}
+                {checked === null ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div className="flex items-center gap-2">
+                      {!showHint && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playChime('hint', muted);
+                            setShowHint(true);
+                            setHintsUsed((h) => h + 1);
+                          }}
+                          className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#E3C68A] bg-white/95 px-4 py-2 text-xs font-bold text-[#7A5D36] shadow-xs transition-colors hover:border-[#D5A34A] hover:text-[#29231F]"
                         >
-                      <button
-                        type="button"
-                        disabled={isLocked || checked !== null}
-                        onClick={() => handleBlockClick(pos)}
-                        className="flex w-full flex-1 flex-col items-center justify-center px-4 py-3 text-center"
-                      >
-                        <div className="mb-1 flex items-center gap-1 text-[9px] font-bold tracking-[0.1em] uppercase opacity-75">
-                          {isLocked && <Lock className="h-2.5 w-2.5 text-[#E5C17B]" />}
-                          <span>
-                            {isLocked
-                              ? 'Pinned'
-                              : difficulty === 'easy'
-                              ? chunk.roleLabel
-                              : `Block ${pos + 1}`}
-                          </span>
-                        </div>
-                        <ChineseText
-                          zh={chunk.zh}
-                          pinyin={chunk.pinyin}
-                          en={difficulty === 'easy' || checked !== null ? chunk.en : undefined}
-                          size="md"
-                          tone={isLocked || checked !== null ? 'light' : 'dark'}
-                          align="center"
-                        />
-                      </button>
-
-                      {!isLocked && checked === null && (
-                        <div className="flex w-full items-center justify-between border-t border-[#29231F]/12 bg-black/5 px-1.5 py-1">
-                          <button
-                            type="button"
-                            onClick={() => moveRelative(pos, -1)}
-                            aria-label={`Move ${chunk.zh} left`}
-                            className="p-1 text-[#29231F]/70 hover:text-[#8F2028]"
-                          >
-                            <ArrowLeft className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => moveRelative(pos, 1)}
-                            aria-label={`Move ${chunk.zh} right`}
-                            className="p-1 text-[#29231F]/70 hover:text-[#8F2028]"
-                          >
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                          <HelpCircle className="h-4 w-4 text-[#D98245]" />
+                          <span>Hint</span>
+                        </button>
+                      )}
+                      {attempts > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleRevealAfterRetry}
+                          className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#E3C68A] bg-white/95 px-4 py-2 text-xs font-bold text-[#7A5D36] shadow-xs transition-colors hover:border-[#C93B3B] hover:text-[#C93B3B]"
+                        >
+                          <Eye className="h-4 w-4" />
+                          <span>Show Answer</span>
+                        </button>
                       )}
                     </div>
-                  );
-                })}
 
-                <div className="flex min-w-[44px] items-center justify-center border border-[#D5A34A]/40 bg-[#10201E] px-2 font-chinese text-2xl font-bold text-[#E5C17B]">
-                  {puzzle.endingPunctuation}
-                </div>
-              </div>
-            </div>
-
-            {/* Action Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              {checked === null ? (
-                <>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {showHint ? (
-                      <p className="border-l-2 border-[#D5A34A] bg-[#182D2B]/80 px-3 py-2 text-xs text-[#F1E5CC]/90">
-                        <strong className="text-[#E5C17B]">Hint:</strong> {puzzle.hint}
-                      </p>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playChime('hint', muted);
-                          setShowHint(true);
-                          setHintsUsed((h) => h + 1);
-                        }}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 border border-[#D5A34A]/45 bg-[#182D2B] px-3.5 py-2 text-xs font-semibold text-[#E5C17B] hover:border-[#E5C17B]"
-                      >
-                        <HelpCircle className="h-3.5 w-3.5" />
-                        <span>Syntax Hint</span>
-                      </button>
-                    )}
                     <button
                       type="button"
-                      onClick={() => {
-                        setOrderIds(makeInitialOrder(puzzle));
-                        setSelectedIdx(null);
-                      }}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 border border-[#D5A34A]/30 px-3 py-2 text-xs text-[#F1E5CC]/75 hover:border-[#E5C17B]"
+                      onClick={handleCheck}
+                      disabled={!allSlotsFilled}
+                      className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-[#C93B3B] px-7 py-3 text-sm font-bold text-white shadow-md transition-all hover:bg-[#AD2B2B] disabled:cursor-not-allowed disabled:bg-[#D5C3A3] disabled:text-white/80 disabled:shadow-none"
                     >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      <span>Reset Rail</span>
+                      <Check className="h-4 w-4" />
+                      <span>{attempts > 0 ? 'Try Again' : modeMeta.checkLabel}</span>
                     </button>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={handleCheck}
-                    className="inline-flex min-h-[44px] items-center gap-2 bg-[#8F2028] px-6 py-2.5 text-xs font-semibold tracking-[0.14em] text-[#F1E5CC] uppercase hover:bg-[#A92831]"
+                ) : (
+                  /* Short, Joyful Completion / Answer Banner */
+                  <div
+                    className={`rounded-3xl border-2 p-5 shadow-lg ${
+                      checked === 'correct'
+                        ? 'border-[#34A853] bg-[#E8F7EE]'
+                        : 'border-[#E09132] bg-[#FFF4E0]'
+                    }`}
                   >
-                    <span>Lock &amp; Check Order</span>
-                  </button>
-                </>
-              ) : (
-                <div className="silk-surface flex w-full flex-col justify-between gap-4 border border-[#D5A34A] p-5 md:flex-row md:items-center">
-                  <div className="space-y-3">
-                    <p
-                      className={`text-sm font-bold ${
-                        checked === 'correct' ? 'text-[#182D2B]' : 'text-[#8F2028]'
-                      }`}
-                    >
-                      {checked === 'correct'
-                        ? 'Perfect alignment — natural Mandarin order!'
-                        : 'Compare your rail with the canonical grammar order:'}
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {puzzle.correctOrder.map((cid) => {
-                        const c = chunkById(cid);
-                        if (!c) return null;
-                        return (
-                          <div
-                            key={cid}
-                            className={`border-b-4 bg-white px-2.5 py-1.5 ${ROLE_COLORS[c.role]}`}
+                    <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span
+                            className={`text-base font-extrabold ${
+                              checked === 'correct' ? 'text-[#14533C]' : 'text-[#8A4409]'
+                            }`}
                           >
-                            <span className="block text-[9px] font-bold tracking-[0.08em] text-[#8F5B1F] uppercase">
-                              {c.roleLabel}
+                            {checked === 'correct'
+                              ? modeMeta.successMessage
+                              : 'Here is the right order:'}
+                          </span>
+                          {lastEarned !== null && lastEarned > 0 && (
+                            <span className="rounded-full bg-[#34A853] px-3 py-0.5 text-xs font-bold text-white tabular-nums">
+                              +{lastEarned} pts
                             </span>
-                            <ChineseText zh={c.zh} pinyin={c.pinyin} size="xs" tone="dark" align="center" />
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <p className="text-xs leading-relaxed text-[#29231F]/80">
-                      {puzzle.orderExplanation}
-                    </p>
-                  </div>
+                          )}
+                        </div>
 
-                  <div className="flex shrink-0 flex-col gap-2 sm:flex-row md:flex-col">
-                    <button
-                      type="button"
-                      onClick={() => speakMandarin(puzzle.answerZh, muted)}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 border border-[#8F2028]/40 bg-white px-4 py-2 text-xs font-semibold text-[#8F2028] hover:bg-[#8F2028] hover:text-[#F1E5CC]"
-                    >
-                      <Volume2 className="h-3.5 w-3.5" />
-                      <span>Hear Sentence</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleNext}
-                      className="inline-flex min-h-[42px] items-center justify-center gap-2 bg-[#8F2028] px-5 py-2.5 text-xs font-semibold tracking-[0.12em] text-[#F1E5CC] uppercase hover:bg-[#A92831]"
-                    >
-                      <span>{idx < puzzles.length - 1 ? 'Next Rail' : 'Finish Workshop'}</span>
-                      <ArrowRight className="h-3.5 w-3.5 text-[#E5C17B]" />
-                    </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {puzzle.correctOrder.map((cid) => {
+                            const c = chunkById(cid);
+                            if (!c) return null;
+                            return (
+                              <div
+                                key={cid}
+                                className="rounded-xl border border-[#D9C7A3] bg-white px-3 py-1.5 shadow-2xs"
+                              >
+                                <ChineseText
+                                  zh={c.zh}
+                                  pinyin={c.pinyin}
+                                  size="sm"
+                                  tone="dark"
+                                  align="center"
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={playCanonicalAudio}
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl border-2 border-[#E3C68A] bg-white px-4 py-2 text-xs font-bold text-[#29231F] transition-colors hover:border-[#C93B3B] hover:text-[#C93B3B]"
+                        >
+                          <Volume2 className="h-4 w-4 text-[#C93B3B]" />
+                          <span>Hear It</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleNext}
+                          className="inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[#1F8A70] px-6 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-[#176D58]"
+                        >
+                          <span>{idx < puzzles.length - 1 ? 'Next' : 'Finish'}</span>
+                          <ArrowRight className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )
-      )}
+                )}
+              </div>
+            )
+          )}
         </div>
       </div>
     </div>

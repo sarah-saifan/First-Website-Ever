@@ -82,7 +82,7 @@ export const CITY_DESTINATIONS: CityDestination[] = [
     englishName: 'Training World',
     roleTitle: 'Interactive Practice & Games',
     shortDesc:
-      'Enter one unified adventure sanctuary hosting six signature experiences — Balloon Challenge, Time Traveler, Puzzle Master, Mystery Box, Acting Studio, and Phone Chat — alongside classic festival games and focused skill benches.',
+      'Enter one unified adventure sanctuary hosting six interactive activities — Balloon Challenge, Time Traveler, Puzzle Master, Mystery Box, Phone Chat Simulation, and the Supporting Practice Atelier.',
     atmosphereQuoteZh: '温故而知新',
     atmosphereQuotePinyin: 'Wēn gù ér zhī xīn',
     atmosphereQuoteEn: 'By revisiting what you know, you master what comes next.',

@@ -2,14 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
-  Headphones,
-  Layers,
-  PenTool,
   Play,
-  Sparkles,
   Star,
-  Type,
 } from 'lucide-react';
 import {
   PracticeMistake,
@@ -18,7 +12,6 @@ import {
 import {
   GameScoresMap,
   LANTERN_SQUARE_SCORE_KEYS,
-  LISTENING_PROMPTS,
   SENTENCE_PUZZLES,
   loadGameScores,
   saveGameScore,
@@ -45,17 +38,18 @@ import { playChime, stopSpeech } from '../../utils/audio';
 import { AtmosphereOverlay } from '../AtmosphereOverlay';
 import { ChineseText } from '../ChineseText';
 import { LocationBreadcrumb } from '../LocationBreadcrumb';
-import { ListeningDetectiveGame } from '../games/ListeningDetectiveGame';
 import { MemoryChallengeGame } from '../games/MemoryChallengeGame';
 import { SentenceBuilderGame } from '../games/SentenceBuilderGame';
 import { StarRow } from '../games/StarRow';
-import { WordMatchingGame } from '../games/WordMatchingGame';
-import { DialogueActingStudio } from '../training/actingStudio/DialogueActingStudio';
 import { BalloonChallenge } from '../training/balloon/BalloonChallenge';
 import { MysteryBox } from '../training/mysteryBox/MysteryBox';
 import { PhoneChatSimulation } from '../training/phoneChat/PhoneChatSimulation';
 import { PuzzleMaster } from '../training/puzzleMaster/PuzzleMaster';
 import { TrainingScopeControls } from '../training/shared/TrainingScopeControls';
+import { AtelierLandingSection } from '../training/supporting/AtelierLandingSection';
+import { AtelierListeningBench } from '../training/supporting/AtelierListeningBench';
+import { AtelierVocabBench } from '../training/supporting/AtelierVocabBench';
+import { ATELIER_BENCHES, AtelierId } from '../training/supporting/atelierConfig';
 import { HanziWritingPad } from '../training/supporting/HanziWritingPad';
 import { QuickPracticeBench } from '../training/supporting/QuickPracticeBench';
 import { TimeTraveler } from '../training/timeTraveler/TimeTraveler';
@@ -151,22 +145,6 @@ const WORLD_LANDMARKS: LandmarkConfig[] = [
     availableText: '6 sealed coffers + Imperial Vault',
   },
   {
-    id: 'acting-studio',
-    zh: '对白剧场',
-    pinyin: 'Duìbái jùchǎng',
-    en: 'Dialogue Acting Studio',
-    subtitle: 'Courtyard Theatre · Live Stage',
-    description:
-      'Cast yourself in verbatim Lesson 5 & 6 textbook scenes on an illuminated courtyard stage, listen to your scene partner, record your voice, and self-review honestly.',
-    sealChar: '演',
-    sealPinyin: 'yǎn',
-    mapX: 86,
-    mapY: 74,
-    previewImage: TRAINING_WORLD_ASSETS.actingStage,
-    zoneLabel: '05 · Courtyard Stage',
-    availableText: 'Voice recording & self-comparison',
-  },
-  {
     id: 'phone-chat',
     zh: '手机对话',
     pinyin: 'Shǒujī duìhuà',
@@ -179,89 +157,22 @@ const WORLD_LANDMARKS: LandmarkConfig[] = [
     mapX: 59,
     mapY: 80,
     previewImage: TRAINING_WORLD_ASSETS.phoneBackdrop,
-    zoneLabel: '06 · Teahouse Bridge',
+    zoneLabel: '05 · Teahouse Bridge',
     availableText: 'Active Pinyin → Hanzi messaging',
   },
 ];
 
-type AtelierId = 'listening' | 'vocab' | 'reading' | 'cloze' | 'grammar' | 'hanzi';
 type ActiveViewId = TrainingActivityId;
-
-const ATELIER_ITEMS: {
-  id: AtelierId;
-  zh: string;
-  pinyin: string;
-  en: string;
-  desc: string;
-  kindLabel: string;
-  icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  {
-    id: 'listening',
-    zh: '听音寻灯',
-    pinyin: 'Tīng yīn xún dēng',
-    en: 'Listening Detective',
-    desc: 'Listen to spoken L5 & L6 words and pick the match',
-    kindLabel: 'Classic Audio Game',
-    icon: Headphones,
-  },
-  {
-    id: 'vocab',
-    zh: '夜市寻宝',
-    pinyin: 'Yèshì xúnbǎo',
-    en: 'Word Matching & Memory',
-    desc: 'Match words to meanings or flip memory pairs',
-    kindLabel: 'Classic Vocab Games',
-    icon: Layers,
-  },
-  {
-    id: 'reading',
-    zh: '阅读理解',
-    pinyin: 'Yuèdú lǐjiě',
-    en: 'Reading',
-    desc: 'Short textbook passages & comprehension',
-    kindLabel: 'Focused Bench',
-    icon: BookOpen,
-  },
-  {
-    id: 'cloze',
-    zh: '组句补全',
-    pinyin: 'Zǔjù bǔquán',
-    en: 'Completion',
-    desc: 'Fill missing key verbs & quantifiers',
-    kindLabel: 'Focused Bench',
-    icon: Type,
-  },
-  {
-    id: 'grammar',
-    zh: '语法运用',
-    pinyin: 'Yǔfǎ yùnyòng',
-    en: 'Grammar',
-    desc: 'Pattern checks & negative transformations',
-    kindLabel: 'Focused Bench',
-    icon: Sparkles,
-  },
-  {
-    id: 'hanzi',
-    zh: '汉字书写',
-    pinyin: 'Hànzì shūxiě',
-    en: 'Hanzi Writing',
-    desc: 'High-DPI rice-grid tracing canvas',
-    kindLabel: 'Calligraphy Pad',
-    icon: PenTool,
-  },
-];
 
 const ACTIVITY_TITLES: Record<ActiveViewId, { zh: string; pinyin: string; en: string }> = {
   balloon: { zh: '气球挑战', pinyin: 'Qìqiú tiǎozhàn', en: 'Balloon Challenge' },
   'time-traveler': { zh: '时光旅人', pinyin: 'Shíguāng lǚrén', en: 'Time Traveler' },
   'puzzle-master': { zh: '拼词大师', pinyin: 'Pīncí dàshī', en: 'Puzzle Master' },
   'mystery-box': { zh: '锦囊百宝', pinyin: 'Jǐnnáng bǎibǎo', en: 'Mystery Box' },
-  'acting-studio': { zh: '对白剧场', pinyin: 'Duìbái jùchǎng', en: 'Dialogue Acting Studio' },
   'phone-chat': { zh: '手机对话', pinyin: 'Shǒujī duìhuà', en: 'Phone Chat Simulation' },
-  vocab: { zh: '夜市寻宝', pinyin: 'Yèshì xúnbǎo', en: 'Word Matching & Memory' },
-  reading: { zh: '阅读理解', pinyin: 'Yuèdú lǐjiě', en: 'Reading Bench' },
-  listening: { zh: '听音寻灯', pinyin: 'Tīng yīn xún dēng', en: 'Listening Detective' },
+  vocab: { zh: '词义工坊', pinyin: 'Cíyì gōngfáng', en: 'Vocabulary Bench' },
+  reading: { zh: '阅读工坊', pinyin: 'Yuèdú gōngfáng', en: 'Reading Bench' },
+  listening: { zh: '听音工坊', pinyin: 'Tīngyīn gōngfáng', en: 'Listening Bench' },
   cloze: { zh: '组句补全', pinyin: 'Zǔjù bǔquán', en: 'Completion Bench' },
   grammar: { zh: '语法运用', pinyin: 'Yǔfǎ yùnyòng', en: 'Grammar Bench' },
   hanzi: { zh: '汉字书写', pinyin: 'Hànzì shūxiě', en: 'Hanzi Writing Pad' },
@@ -320,10 +231,6 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
     [scope]
   );
 
-  const combinedListening = useMemo(
-    () => scopedLessons.flatMap((id) => LISTENING_PROMPTS[id]),
-    [scopedLessons]
-  );
   const combinedSentences = useMemo(
     () => scopedLessons.flatMap((id) => SENTENCE_PUZZLES[id]),
     [scopedLessons]
@@ -405,21 +312,31 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
     (sum, l) => sum + getActivityBestStars(twState.bestResults, l.id),
     0
   );
-  const pausedSessions = Object.values(twState.sessions).filter(Boolean);
+  const pausedSessions = Object.values(twState.sessions).filter(
+    (s): s is NonNullable<typeof s> => Boolean(s && s.activityId in ACTIVITY_TITLES)
+  );
   const activeMeta = activeId ? ACTIVITY_TITLES[activeId] : null;
 
   const getAtelierStars = (id: AtelierId): number => {
     if (id === 'listening') {
-      return classicScores[LANTERN_SQUARE_SCORE_KEYS.lanternListening]?.stars ?? 0;
+      return Math.max(
+        getActivityBestStars(twState.bestResults, 'listening'),
+        classicScores[LANTERN_SQUARE_SCORE_KEYS.lanternListening]?.stars ?? 0
+      );
     }
     if (id === 'vocab') {
       return Math.max(
+        getActivityBestStars(twState.bestResults, 'vocab'),
         classicScores[LANTERN_SQUARE_SCORE_KEYS.marketMatch]?.stars ?? 0,
         classicScores[LANTERN_SQUARE_SCORE_KEYS.marketMemory]?.stars ?? 0
       );
     }
     return getActivityBestStars(twState.bestResults, id);
   };
+
+  const isAtelierView = Boolean(
+    activeId && ATELIER_BENCHES.some((bench) => bench.id === activeId)
+  );
 
   return (
     <section
@@ -507,7 +424,7 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
 
               {activeId === 'vocab' && (
                 <div
-                  className="inline-flex items-center gap-1 border border-[#D5A34A]/45 bg-[#10201E]/90 p-1"
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#D5A34A]/45 bg-[#10201E]/90 p-1"
                   role="tablist"
                   aria-label="Vocabulary game mode"
                 >
@@ -516,20 +433,20 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
                     role="tab"
                     aria-selected={marketMode === 'match'}
                     onClick={() => setMarketMode('match')}
-                    className={`min-h-[34px] px-3 text-xs font-medium transition-colors whitespace-nowrap ${
+                    className={`min-h-[34px] rounded-lg px-3 text-xs font-medium transition-colors whitespace-nowrap ${
                       marketMode === 'match'
                         ? 'bg-[#8F2028] text-[#F1E5CC]'
                         : 'text-[#E5C17B]/85 hover:text-[#F1E5CC]'
                     }`}
                   >
-                    Word Matching
+                    Match &amp; Cards
                   </button>
                   <button
                     type="button"
                     role="tab"
                     aria-selected={marketMode === 'memory'}
                     onClick={() => setMarketMode('memory')}
-                    className={`min-h-[34px] px-3 text-xs font-medium transition-colors whitespace-nowrap ${
+                    className={`min-h-[34px] rounded-lg px-3 text-xs font-medium transition-colors whitespace-nowrap ${
                       marketMode === 'memory'
                         ? 'bg-[#8F2028] text-[#F1E5CC]'
                         : 'text-[#E5C17B]/85 hover:text-[#F1E5CC]'
@@ -540,6 +457,34 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
                 </div>
               )}
             </div>
+
+            {isAtelierView && (
+              <div
+                className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#D5A34A]/35 bg-[#182D2B]/70 px-3 py-2.5"
+                aria-label="Switch Supporting Practice Atelier bench"
+              >
+                <span className="px-1 text-[11px] font-bold tracking-[0.06em] text-[#E5C17B] uppercase">
+                  Benches:
+                </span>
+                {ATELIER_BENCHES.map((bench) => {
+                  const isCurrent = activeId === bench.id;
+                  return (
+                    <button
+                      key={bench.id}
+                      type="button"
+                      onClick={() => handleLaunch(bench.id)}
+                      className={`min-h-[34px] rounded-xl px-3 py-1 text-xs font-bold transition-colors ${
+                        isCurrent
+                          ? 'bg-[#E5C17B] text-[#10201E] shadow-sm'
+                          : 'bg-[#10201E]/80 text-[#F1E5CC]/85 hover:bg-[#8F2028] hover:text-white'
+                      }`}
+                    >
+                      {bench.en.replace(' Bench', '').replace(' Pad', '')}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {activeId === 'balloon' && (
               <BalloonChallenge
@@ -613,21 +558,6 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
               />
             )}
 
-            {activeId === 'acting-studio' && (
-              <DialogueActingStudio
-                key={`acting-${scope}-${difficulty}`}
-                scope={scope}
-                difficulty={difficulty}
-                muted={muted}
-                savedSession={twState.sessions['acting-studio'] as never}
-                onSaveSession={(label, payload) =>
-                  handleSaveSession('acting-studio', label, payload)
-                }
-                onComplete={(s, m) => handleComplete('acting-studio', s, m)}
-                onBackToHub={handleBackToHub}
-              />
-            )}
-
             {activeId === 'phone-chat' && (
               <PhoneChatSimulation
                 key={`chat-${scope}-${difficulty}`}
@@ -643,29 +573,39 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
             )}
 
             {activeId === 'listening' && (
-              <ListeningDetectiveGame
-                key={`classic-listen-${scope}`}
-                prompts={combinedListening}
-                accent="imperial"
+              <AtelierListeningBench
+                key={`atelier-listen-${scope}-${difficulty}-${includeExtras}`}
+                scope={scope}
+                difficulty={difficulty}
+                includeExtras={includeExtras}
                 muted={muted}
-                onComplete={(s, m) =>
-                  handleSaveClassic(LANTERN_SQUARE_SCORE_KEYS.lanternListening, s, m)
-                }
-                onMistake={onMistake}
+                savedSession={twState.sessions.listening as never}
+                onSaveSession={(label, payload) => handleSaveSession('listening', label, payload)}
+                onComplete={(s, m) => {
+                  handleComplete('listening', s, m);
+                  handleSaveClassic(LANTERN_SQUARE_SCORE_KEYS.lanternListening, s, m);
+                }}
+                onBackToHub={handleBackToHub}
+                onNextDifficulty={handleNextDifficulty}
               />
             )}
 
             {activeId === 'vocab' &&
               (marketMode === 'match' ? (
-                <WordMatchingGame
-                  key={`classic-match-${scope}`}
-                  items={combinedVocab}
-                  accent="imperial"
+                <AtelierVocabBench
+                  key={`atelier-vocab-${scope}-${difficulty}-${includeExtras}`}
+                  scope={scope}
+                  difficulty={difficulty}
+                  includeExtras={includeExtras}
                   muted={muted}
-                  onComplete={(s, m) =>
-                    handleSaveClassic(LANTERN_SQUARE_SCORE_KEYS.marketMatch, s, m)
-                  }
-                  onMistake={onMistake}
+                  savedSession={twState.sessions.vocab as never}
+                  onSaveSession={(label, payload) => handleSaveSession('vocab', label, payload)}
+                  onComplete={(s, m) => {
+                    handleComplete('vocab', s, m);
+                    handleSaveClassic(LANTERN_SQUARE_SCORE_KEYS.marketMatch, s, m);
+                  }}
+                  onBackToHub={handleBackToHub}
+                  onNextDifficulty={handleNextDifficulty}
                 />
               ) : (
                 <MemoryChallengeGame
@@ -673,30 +613,41 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
                   items={combinedVocab}
                   accent="imperial"
                   muted={muted}
-                  onComplete={(s, m) =>
-                    handleSaveClassic(LANTERN_SQUARE_SCORE_KEYS.marketMemory, s, m)
-                  }
+                  onComplete={(s, m) => {
+                    handleComplete('vocab', s, m);
+                    handleSaveClassic(LANTERN_SQUARE_SCORE_KEYS.marketMemory, s, m);
+                  }}
                   onMistake={onMistake}
                 />
               ))}
 
             {activeId === 'hanzi' && (
               <HanziWritingPad
+                key={`atelier-hanzi-${scope}-${difficulty}`}
                 scope={scope}
                 difficulty={difficulty}
                 muted={muted}
+                savedSession={twState.sessions.hanzi as never}
+                onSaveSession={(label, payload) => handleSaveSession('hanzi', label, payload)}
+                onComplete={(s, m) => handleComplete('hanzi', s, m)}
                 onBackToHub={handleBackToHub}
+                onNextDifficulty={handleNextDifficulty}
               />
             )}
 
             {(activeId === 'reading' || activeId === 'cloze' || activeId === 'grammar') && (
               <QuickPracticeBench
+                key={`atelier-qp-${activeId}-${scope}-${difficulty}-${includeExtras}`}
                 mode={activeId}
                 scope={scope}
                 difficulty={difficulty}
                 includeExtras={includeExtras}
                 muted={muted}
+                savedSession={twState.sessions[activeId] as never}
+                onSaveSession={(label, payload) => handleSaveSession(activeId, label, payload)}
+                onComplete={(s, m) => handleComplete(activeId, s, m)}
                 onBackToHub={handleBackToHub}
+                onNextDifficulty={handleNextDifficulty}
               />
             )}
           </div>
@@ -763,7 +714,7 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
                       {signatureStars + classicStats.stars} Training Stars
                     </p>
                     <p className="text-[11px] text-[#E5C17B]/85">
-                      6 realms · 6 skill benches
+                      6 activities · 6 skill benches
                     </p>
                   </div>
                 </div>
@@ -1076,66 +1027,17 @@ export const TrainingWorld: React.FC<TrainingWorldProps> = ({
               </div>
             )}
 
-            {/* Supporting Practice Atelier — Consolidated Classic Games & Focused Benches (No Duplicates) */}
+            {/* Supporting Practice Atelier — Playful Illustrated Learning Workshop */}
             <div
               id="supporting-practice-atelier"
               ref={atelierSectionRef}
-              className="scroll-mt-20 space-y-5 border-t border-[#D5A34A]/25 pt-8"
+              className="scroll-mt-20 border-t border-[#D5A34A]/25 pt-8"
             >
-              <div className="flex flex-wrap items-end justify-between gap-4">
-                <div className="space-y-1">
-                  <h2 className="font-display text-xl font-semibold text-[#F1E5CC] md:text-2xl">
-                    Supporting Practice Atelier
-                  </h2>
-                  <p className="max-w-2xl text-xs leading-relaxed text-[#F1E5CC]/76 md:text-sm">
-                    Classic festival listening, matching, and memory games unified right alongside reading, sentence completion, grammar, and Hanzi writing — with zero duplicate activities.
-                  </p>
-                </div>
-                <span className="text-xs text-[#E5C17B] tabular-nums">
-                  {classicStats.stars} / {classicStats.maxStars} Classic Stars · L5 &amp; L6
-                </span>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {ATELIER_ITEMS.map((item) => {
-                  const Icon = item.icon;
-                  const stars = getAtelierStars(item.id);
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleLaunch(item.id)}
-                      className="group flex flex-col justify-between gap-3 border border-[#D5A34A]/32 bg-[#182D2B]/55 p-4 text-left transition-all duration-200 hover:border-[#E5C17B] hover:bg-[#182D2B]/90"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center border border-[#D5A34A]/45 bg-[#10201E] text-[#E5C17B] transition-colors group-hover:bg-[#8F2028] group-hover:text-[#F1E5CC]">
-                            <Icon className="h-4 w-4" />
-                          </span>
-                          <ChineseText
-                            zh={item.zh}
-                            pinyin={item.pinyin}
-                            en={item.en}
-                            size="xs"
-                            tone="light"
-                            align="left"
-                          />
-                        </div>
-                        <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-[#E5C17B]/75 transition-transform group-hover:translate-x-0.5" />
-                      </div>
-
-                      <div className="flex items-center justify-between gap-3 border-t border-[#D5A34A]/18 pt-2.5 text-[11px]">
-                        <span className="text-[#F1E5CC]/72">{item.desc}</span>
-                        {stars > 0 ? (
-                          <StarRow stars={stars} size="sm" />
-                        ) : (
-                          <span className="shrink-0 text-[#E5C17B]/80">{item.kindLabel}</span>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+              <AtelierLandingSection
+                getBenchStars={getAtelierStars}
+                hasBenchSession={(id) => Boolean(twState.sessions[id])}
+                onLaunchBench={(id) => handleLaunch(id)}
+              />
             </div>
           </div>
         </>

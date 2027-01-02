@@ -8,7 +8,6 @@ export type SignatureActivityId =
   | 'time-traveler'
   | 'puzzle-master'
   | 'mystery-box'
-  | 'acting-studio'
   | 'phone-chat';
 
 export type SupportingModeId =
@@ -101,6 +100,7 @@ export interface BalloonItem {
   correctOptionId: string;
   explanation: string;
   hint: string;
+  category?: 'reinforcement' | 'reworked' | 'application' | 'integrated';
 }
 
 export type TimeEraId = 'past' | 'present' | 'future';
@@ -149,6 +149,7 @@ export interface TimeEraTask {
   answerZh: string;
   answerPinyin: string;
   answerEn: string;
+  category?: 'reinforcement' | 'reworked' | 'application' | 'integrated';
 }
 
 export type SyntaxRole =
@@ -187,6 +188,8 @@ export interface PuzzleMasterItem {
   answerZh: string;
   answerPinyin: string;
   isCompoundFusion?: boolean;
+  puzzleKindLabel?: string;
+  category?: 'reinforcement' | 'reworked' | 'application' | 'integrated';
 }
 
 export type MysteryBoxKind =
@@ -233,6 +236,7 @@ export interface MysteryBoxItem {
   correctOptionId: string;
   hint: string;
   explanation: string;
+  category?: 'reinforcement' | 'reworked' | 'application' | 'integrated';
 }
 
 export interface CanonicalDialogueLine {

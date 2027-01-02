@@ -7,7 +7,7 @@ interface TrainingLandmarkIconProps {
 }
 
 /**
- * Seven distinct, charming Chinese-inspired landmark silhouettes for Training World
+ * Six distinct, charming Chinese-inspired landmark silhouettes for Training World
  * inside the Treasure Map and Journey Sidebar.
  */
 export const TrainingLandmarkIcon: React.FC<TrainingLandmarkIconProps> = ({
@@ -106,29 +106,6 @@ export const TrainingLandmarkIcon: React.FC<TrainingLandmarkIconProps> = ({
           {/* Side trim */}
           <line x1="20" y1="38" x2="20" y2="55" stroke="#D5A34A" strokeWidth="2" />
           <line x1="44" y1="38" x2="44" y2="55" stroke="#D5A34A" strokeWidth="2" />
-        </svg>
-      );
-
-    case 'acting-studio':
-      return (
-        <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
-          {/* Curved Chinese theatre roof */}
-          <path d="M6 21 Q32 6 58 21 L53 25 L11 25 Z" fill="#D5A34A" stroke="#6F4327" strokeWidth="1.5" />
-          {/* Stage opening */}
-          <rect x="12" y="25" width="40" height="25" fill="#182D2B" stroke="#E5C17B" strokeWidth="1.8" />
-          {/* Warm spotlight */}
-          <path d="M32 25 L20 50 L44 50 Z" fill="#E5C17B" opacity="0.28" />
-          {/* Draped crimson curtains */}
-          <path d="M12 25 Q21 31 19 42 L12 46 Z" fill="#A92831" />
-          <path d="M52 25 Q43 31 45 42 L52 46 Z" fill="#A92831" />
-          {/* Two little theatrical masks / actors */}
-          <circle cx="27" cy="40" r="4.5" fill="#FAF2E2" />
-          <circle cx="37" cy="40" r="4.5" fill="#F2C6B0" />
-          {/* Hanging mini lanterns */}
-          <circle cx="17" cy="29" r="3" fill="#E5A94C" />
-          <circle cx="47" cy="29" r="3" fill="#E5A94C" />
-          {/* Wooden stage floor */}
-          <rect x="8" y="50" width="48" height="6" rx="1.5" fill="#6F4327" stroke="#E5C17B" strokeWidth="1.4" />
         </svg>
       );
 
